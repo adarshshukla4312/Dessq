@@ -41,6 +41,31 @@ _LABEL_TO_TOKEN: dict[str, str] = {
 _PRESERVED_PREFIXES = ("DSQ-2026-", "AST-", "HR-00", "IT-00", "SN-DSQ-")
 
 
+_LABEL_THRESHOLDS: dict[str, float] = {
+    # Prevent security hardware product names (e.g. YubiKey) from tripping the password label
+    "password": 0.72,
+}
+
+
+def _utf8_byte_span_to_char_span(
+    segment: str, raw_start: int, raw_end: int, ent_text: str
+) -> tuple[int, int]:
+    """Convert Rust gline-rs UTF-8 byte offsets into exact Python str character indices."""
+    seg_bytes = segment.encode("utf-8")
+    if 0 <= raw_start <= raw_end <= len(seg_bytes):
+        char_start = len(seg_bytes[:raw_start].decode("utf-8", errors="ignore"))
+        char_end = len(seg_bytes[:raw_end].decode("utf-8", errors="ignore"))
+        if segment[char_start:char_end] == ent_text:
+            return char_start, char_end
+    # Fallback if a runtime backend already returns Unicode code-point indices
+    if 0 <= raw_start <= raw_end <= len(segment) and segment[raw_start:raw_end] == ent_text:
+        return raw_start, raw_end
+    found = segment.find(ent_text)
+    if found != -1:
+        return found, found + len(ent_text)
+    return raw_start, raw_end
+
+
 def _is_operational_identifier(span_text: str) -> bool:
     """Return True for non-PII internal operational IDs (E102, DSQ-2026-1001, AST-4002, HR-001)."""
     clean = span_text.strip().strip(".,:;()[]")
@@ -195,12 +220,17 @@ class NeuralPIIRedactor:
                 continue
             entities = model.predict_entities(segment, _PII_LABELS)
             for ent in entities:
+                label = str(ent.get("label", "tax identification number"))
                 score = float(ent.get("score", 0.0))
-                if score < threshold:
+                effective_threshold = max(threshold, _LABEL_THRESHOLDS.get(label, threshold))
+                if score < effective_threshold:
                     continue
                 ent_text = str(ent.get("text", ""))
-                start = offset + int(ent["start"])
-                end = offset + int(ent["end"])
+                char_start, char_end = _utf8_byte_span_to_char_span(
+                    segment, int(ent["start"]), int(ent["end"]), ent_text
+                )
+                start = offset + char_start
+                end = offset + char_end
                 if _is_operational_identifier(ent_text) or _overlaps_existing_placeholder(
                     text, start, end
                 ):
@@ -209,7 +239,7 @@ class NeuralPIIRedactor:
                     {
                         "start": start,
                         "end": end,
-                        "label": str(ent.get("label", "tax identification number")),
+                        "label": label,
                         "score": score,
                         "text": ent_text,
                         "source": "gliner_fp16",

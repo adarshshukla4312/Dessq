@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS observability.traces (
     trace_id            UUID PRIMARY KEY,
     session_id          TEXT,
     channel             TEXT NOT NULL CHECK (channel IN ('text', 'voice', 'eval', 'system')),
-    status              TEXT NOT NULL CHECK (status IN ('ok', 'blocked', 'refused', 'error')),
+    status              TEXT NOT NULL CHECK (status IN ('in_progress', 'ok', 'blocked', 'refused', 'error')),
     query_preview       TEXT,
     routed_model        TEXT,
     complexity_tier     TEXT,

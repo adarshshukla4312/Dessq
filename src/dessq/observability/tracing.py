@@ -265,6 +265,33 @@ class TraceRepository:
     def __init__(self, pool: Any) -> None:
         self._pool = pool
 
+    async def start_trace(self, ctx: TraceContext) -> None:
+        """Insert initial in_progress trace row so child FKs (e.g. voice_recordings) succeed."""
+        try:
+            async with self._pool.connection() as conn:
+                await conn.execute(
+                    """
+                    INSERT INTO observability.traces (
+                        trace_id, session_id, channel, status, query_preview, created_at
+                    ) VALUES (%s, %s, %s, 'in_progress', %s, %s)
+                    ON CONFLICT (trace_id) DO NOTHING
+                    """,
+                    (
+                        ctx.trace_id,
+                        ctx.session_id,
+                        ctx.channel,
+                        ctx.query_preview,
+                        ctx.started_at,
+                    ),
+                )
+        except Exception as exc:
+            logger.error(
+                "trace_start_persistence_failed",
+                component=Component.DB_POSTGRES.value,
+                trace_id=ctx.trace_id,
+                error=str(exc),
+            )
+
     async def save_trace(self, ctx: TraceContext) -> None:
         completed_at = ctx.completed_at or datetime.now(UTC)
         total_ms = round(ctx.total_duration_ms, 2)

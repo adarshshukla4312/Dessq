@@ -7,6 +7,7 @@
 data/voice_recordings/
 logs/
 *.jsonl
+evals/latest_report.json
 
 # Python / uv
 .venv/

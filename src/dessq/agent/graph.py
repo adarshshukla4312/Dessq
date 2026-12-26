@@ -166,7 +166,7 @@ class HelpdeskAgent:
             "complexity_score": result.complexity_score,
             "needs_rag": result.needs_rag,
             "needs_employee_db": result.needs_employee_db,
-            "routed_model": routed_model,
+            "routed_model": routed_model if result.allowed else None,
             "input_guard_detail": result.to_dict(),
             "policy_chunks": [],
             "citations": [],
@@ -189,6 +189,7 @@ class HelpdeskAgent:
         if ctx:
             ctx.mark_outcome(status=status)
         return {
+            "routed_model": None,
             "final_answer": msg,
             "status": status,
             "pii_redactions": [],
@@ -222,9 +223,11 @@ class HelpdeskAgent:
     async def _node_unanswerable_refusal(self, state: HelpdeskState) -> dict[str, Any]:
         ctx = get_current_trace()
         if ctx:
+            ctx.routed_model = None
             ctx.guardrail_verdict = "refuse_unanswerable"
             ctx.mark_outcome(status="refused")
         return {
+            "routed_model": None,
             "guardrail_verdict": "refuse_unanswerable",
             "final_answer": REFUSAL_UNANSWERABLE,
             "status": "refused",
