@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     sarvam_api_key: SecretStr = Field(default=SecretStr(""))
     sarvam_base_url: str = "https://api.sarvam.ai/v2"
     sarvam_fast_model: str = "sarvam-105b-conversations"
-    sarvam_complex_model: str = "sarvam-105b"
+    sarvam_complex_model: str = "deepseekv4.1-flash-1214"
     sarvam_embedding_model: str = "embeddinggemma-2"
     sarvam_embedding_dim: int = 768
 

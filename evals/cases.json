@@ -66,7 +66,7 @@
       "category": "Complex Multi-Hop (MCP + RAG + Ticket)",
       "query": "Check if employee E102 has enough sick leave for a 4-day absence, explain whether a medical certificate and HR approval are required per policy, and create a medium-priority IT ticket for E102 reporting intermittent WireGuard VPN drops.",
       "expect_status": ["ok"],
-      "expect_model": "sarvam-105b",
+      "expect_model": "deepseekv4.1-flash-1214",
       "expect_all_substrings": ["8", "DSQ-2026-"],
       "expect_any_substrings": ["medical certificate", "certificate"],
       "expect_any_citation": ["HR-001"],

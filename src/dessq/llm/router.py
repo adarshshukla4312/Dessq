@@ -1,4 +1,4 @@
-"""Dual-model Sarvam AI v2 router (sarvam-105b-conversations vs sarvam-105b)."""
+"""Dual-model Sarvam AI v2 router (sarvam-105b-conversations vs deepseekv4.1-flash-1214)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ ComplexityTier = Literal["simple", "complex"]
 
 
 class SarvamLLMRouter:
-    """Selects the optimal Sarvam-105B deployment per request complexity."""
+    """Routes simple turns to sarvam-105b-conversations and complex turns to deepseekv4.1-flash-1214 on Sarvam AI /v2."""
 
     def __init__(self, settings: Settings) -> None:
         api_key = settings.sarvam_api_key.get_secret_value().strip()
@@ -21,12 +21,16 @@ class SarvamLLMRouter:
             raise ConfigurationError(
                 component=Component.AGENT_LLM_SARVAM,
                 error_code="SARVAM_API_KEY_MISSING",
-                message="SARVAM_API_KEY is required for Sarvam LLM routing.",
+                message="SARVAM_API_KEY is required for Sarvam AI LLM routing.",
             )
         self._api_key = api_key
         self._base_url = settings.sarvam_base_url.rstrip("/")
         self.fast_model_id = settings.sarvam_fast_model
         self.complex_model_id = settings.sarvam_complex_model
+
+    def provider_component(self, tier: ComplexityTier) -> Component:
+        del tier
+        return Component.AGENT_LLM_SARVAM
 
     def select_model_id(self, tier: ComplexityTier) -> str:
         return self.complex_model_id if tier == "complex" else self.fast_model_id
@@ -37,7 +41,7 @@ class SarvamLLMRouter:
         *,
         complexity_score: float = 0.0,
     ) -> tuple[str, ChatOpenAI]:
-        """Return (model_id, ChatOpenAI) tuned for the routed complexity tier."""
+        """Return (model_id, ChatOpenAI) tuned for the Drex-routed complexity tier."""
         if tier == "complex":
             effort = "medium" if complexity_score >= 2.2 else "low"
             model_id = self.complex_model_id
@@ -45,7 +49,7 @@ class SarvamLLMRouter:
                 model=model_id,
                 base_url=self._base_url,
                 api_key=self._api_key,
-                temperature=0.4,
+                temperature=0.3,
                 max_tokens=4096,
                 timeout=60.0,
                 max_retries=3,

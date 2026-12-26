@@ -367,9 +367,10 @@ class HelpdeskAgent:
         ]
 
         draft_answer = ""
+        llm_component = self._llm_router.provider_component(tier)
         for step in range(6):
             async with trace_span(
-                Component.AGENT_LLM_SARVAM,
+                llm_component,
                 f"invoke_{model_id}",
                 {"model": model_id, "tier": tier, "hop": step + 1},
             ) as span:
@@ -377,9 +378,9 @@ class HelpdeskAgent:
                     ai_msg: AIMessage = await llm_with_tools.ainvoke(messages)
                 except Exception as exc:
                     raise UpstreamProviderError(
-                        component=Component.AGENT_LLM_SARVAM,
-                        error_code="SARVAM_LLM_ERROR",
-                        message=f"Sarvam model '{model_id}' invocation failed: {type(exc).__name__}",
+                        component=llm_component,
+                        error_code="LLM_PROVIDER_ERROR",
+                        message=f"Model '{model_id}' invocation failed: {type(exc).__name__}",
                         retryable=True,
                         detail={"model": model_id, "reason": str(exc)},
                     ) from exc
@@ -409,8 +410,8 @@ class HelpdeskAgent:
 
         if not draft_answer:
             raise UpstreamProviderError(
-                component=Component.AGENT_LLM_SARVAM,
-                error_code="SARVAM_EMPTY_RESPONSE",
+                component=llm_component,
+                error_code="LLM_EMPTY_RESPONSE",
                 message=f"Model '{model_id}' did not return a final text answer within tool hop limit.",
                 retryable=True,
                 detail={"model": model_id, "tool_hops": len(tool_calls_log)},
