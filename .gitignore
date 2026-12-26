@@ -1,0 +1,30 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data & logs
+data/voice_recordings/
+logs/
+*.jsonl
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# Model caches
+.cache/
+hf_cache/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
