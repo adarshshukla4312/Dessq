@@ -38,10 +38,14 @@ class Settings(BaseSettings):
     mcp_server_url: str = "http://localhost:8001/mcp"
 
     # Decision model provider
-    decision_provider: Literal["drex", "sarvam_prism"] = "drex"
+    decision_provider: Literal["drex", "gemini", "sarvam_prism"] = "drex"
     nace_api_key: SecretStr = Field(default=SecretStr(""))
     nace_base_url: str = "https://console.nace.ai"
     drex_model: str = "drex-max-v2.5"
+    gemini_api_key: SecretStr = Field(default=SecretStr(""))
+    google_ai_studio_api: SecretStr = Field(default=SecretStr(""))
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    gemini_decision_model: str = "gemini-decision-2"
     sarvam_decision_model: str = "sarvam-prism"
 
     # Calibrated guardrail & routing thresholds
@@ -104,6 +108,21 @@ class Settings(BaseSettings):
     @property
     def monday_enabled(self) -> bool:
         return bool(self.monday_api_key.get_secret_value().strip() and self.monday_board_id.strip())
+
+    @property
+    def resolved_gemini_api_key(self) -> str:
+        return (
+            self.gemini_api_key.get_secret_value().strip()
+            or self.google_ai_studio_api.get_secret_value().strip()
+        )
+
+    @property
+    def active_decision_model(self) -> str:
+        if self.decision_provider == "gemini":
+            return self.gemini_decision_model
+        if self.decision_provider == "sarvam_prism":
+            return self.sarvam_decision_model
+        return self.drex_model
 
     @property
     def langsmith_enabled(self) -> bool:

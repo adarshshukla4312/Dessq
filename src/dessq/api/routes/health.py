@@ -59,12 +59,9 @@ async def health(request: Request) -> dict[str, Any]:
     # Expose configuration booleans only — never raw credentials
     checks["providers"] = {
         "decision_provider": settings.decision_provider,
-        "decision_model": (
-            settings.drex_model
-            if settings.decision_provider == "drex"
-            else settings.sarvam_decision_model
-        ),
+        "decision_model": settings.active_decision_model,
         "nace_key_configured": bool(settings.nace_api_key.get_secret_value().strip()),
+        "gemini_key_configured": bool(settings.resolved_gemini_api_key),
         "sarvam_key_configured": bool(settings.sarvam_api_key.get_secret_value().strip()),
         "simple_model": state.agent._llm_router.fast_model_id,
         "complex_model": state.agent._llm_router.complex_model_id,

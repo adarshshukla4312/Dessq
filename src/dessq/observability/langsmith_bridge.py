@@ -240,6 +240,7 @@ class LangSmithBridge:
         run_tags = [
             f"env:{self._settings.app_env}",
             f"channel:{channel}",
+            f"decision:{self._settings.active_decision_model}",
             *(tags or []),
         ]
         run_metadata = {
@@ -247,7 +248,7 @@ class LangSmithBridge:
             "session_id": session_id,
             "channel": channel,
             "decision_provider": self._settings.decision_provider,
-            "decision_model": self._settings.drex_model,
+            "decision_model": self._settings.active_decision_model,
         }
         with tracing_context(
             project_name=self._settings.langsmith_project,

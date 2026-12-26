@@ -22,6 +22,8 @@ _PII_LABELS: list[str] = [
     "phone number",
     "address",
     "tax identification number",
+    "PAN number",
+    "Aadhaar number",
     "bank account number",
     "date of birth",
     "password",
@@ -32,6 +34,8 @@ _LABEL_TO_TOKEN: dict[str, str] = {
     "phone number": "[REDACTED_PHONE]",
     "address": "[REDACTED_ADDRESS]",
     "tax identification number": "[REDACTED_GOV_ID]",
+    "PAN number": "[REDACTED_GOV_ID]",
+    "Aadhaar number": "[REDACTED_GOV_ID]",
     "bank account number": "[REDACTED_FINANCIAL]",
     "date of birth": "[REDACTED_DOB]",
     "password": "[REDACTED_SECRET]",
@@ -371,12 +375,20 @@ class NeuralPIIRedactor:
         # Audit via Drex Max v2.5
         pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
 
-        # Pass 2 (Escalation only when Drex flags residual PII, e.g. regional PAN/Aadhaar)
+        # Pass 2 (Escalation only when audit flags residual PII)
         if pii_p >= self._settings.guard_pii_audit_threshold:
-            sanitized, locate_redactions = await self._locate_residual_pii(sanitized)
-            redactions.extend(locate_redactions)
+            if getattr(self._decision_provider, "locate", None) is not None:
+                sanitized, pass2_redactions = await self._locate_residual_pii(sanitized)
+            else:
+                async with self._load_lock:
+                    sanitized, pass2_redactions = await asyncio.to_thread(
+                        self._redact_gliner_sync,
+                        sanitized,
+                        threshold=self._settings.pii_gliner_strict_threshold,
+                    )
+            redactions.extend(pass2_redactions)
             passes = 2
-            if locate_redactions:
+            if pass2_redactions:
                 pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
 
         leaked = leak_p >= self._settings.guard_leak_audit_threshold
