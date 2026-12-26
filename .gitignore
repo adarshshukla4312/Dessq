@@ -9,6 +9,7 @@ logs/
 *.jsonl
 evals/latest_report.json
 .deploy_state
+archives/
 
 # Python / uv
 .venv/

@@ -97,6 +97,26 @@ class Settings(BaseSettings):
     langsmith_endpoint: str = "https://api.smith.langchain.com"
     langsmith_scrub_pii: bool = True
 
+    # Optional Cloudflare D1 (unified traces/spans) + R2 (voice audio + D1 spillover)
+    # Disabled automatically until credentials are configured.
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: SecretStr = Field(default=SecretStr(""))
+    cloudflare_d1_database_id: str = ""
+    cloudflare_d1_api_token: SecretStr = Field(default=SecretStr(""))
+    cloudflare_r2_bucket: str = "dessq-voice"
+    cloudflare_r2_access_key_id: SecretStr = Field(default=SecretStr(""))
+    cloudflare_r2_secret_access_key: SecretStr = Field(default=SecretStr(""))
+    cloudflare_r2_endpoint: str = ""
+    cloudflare_r2_region: str = "auto"
+    cf_voice_prefix: str = "voice"
+    cf_d1_timeout_s: float = 8.0
+    cf_r2_timeout_s: float = 10.0
+    cf_d1_max_traces: int = 10000
+    cf_d1_spillover_mb: float = 400.0
+    cf_archive_d1_threshold_mb: float = 325.0
+    cf_archive_r2_threshold_gb: float = 6.5
+    cf_scrub_pii: bool = True
+
     # HTTP server
     api_host: str = "0.0.0.0"
     api_port: int = 8000
@@ -128,6 +148,38 @@ class Settings(BaseSettings):
     @property
     def langsmith_enabled(self) -> bool:
         return bool(self.langsmith_tracing and self.langsmith_api_key.get_secret_value().strip())
+
+    @property
+    def resolved_d1_api_token(self) -> str:
+        return (
+            self.cloudflare_d1_api_token.get_secret_value().strip()
+            or self.cloudflare_api_token.get_secret_value().strip()
+        )
+
+    @property
+    def cf_d1_enabled(self) -> bool:
+        return bool(
+            self.cloudflare_account_id.strip()
+            and self.cloudflare_d1_database_id.strip()
+            and self.resolved_d1_api_token
+        )
+
+    @property
+    def resolved_r2_endpoint(self) -> str:
+        explicit = self.cloudflare_r2_endpoint.strip().rstrip("/")
+        if explicit:
+            return explicit
+        acct = self.cloudflare_account_id.strip()
+        return f"https://{acct}.r2.cloudflarestorage.com" if acct else ""
+
+    @property
+    def cf_r2_enabled(self) -> bool:
+        return bool(
+            self.cloudflare_r2_bucket.strip()
+            and self.cloudflare_r2_access_key_id.get_secret_value().strip()
+            and self.cloudflare_r2_secret_access_key.get_secret_value().strip()
+            and self.resolved_r2_endpoint
+        )
 
 
 @lru_cache(maxsize=1)

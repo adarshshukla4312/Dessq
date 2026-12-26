@@ -262,8 +262,9 @@ def sql_trace_comment() -> str:
 class TraceRepository:
     """Persists and queries full trace waterfalls in observability.* tables."""
 
-    def __init__(self, pool: Any) -> None:
+    def __init__(self, pool: Any, d1_mirror: Any = None) -> None:
         self._pool = pool
+        self._d1_mirror = d1_mirror
 
     async def start_trace(self, ctx: TraceContext) -> None:
         """Insert initial in_progress trace row so child FKs (e.g. voice_recordings) succeed."""
@@ -383,6 +384,8 @@ class TraceRepository:
                 trace_id=ctx.trace_id,
                 error=str(exc),
             )
+        if self._d1_mirror is not None and self._d1_mirror.enabled:
+            self._d1_mirror.enqueue_trace(ctx)
 
     async def list_traces(
         self,

@@ -56,6 +56,9 @@ async def health(request: Request) -> dict[str, Any]:
         "onnx_file": settings.pii_gliner_onnx_file,
     }
 
+    checks["cloudflare_d1"] = state.d1_mirror.health()
+    checks["cloudflare_r2"] = state.r2_mirror.health()
+
     # Expose configuration booleans only — never raw credentials
     checks["providers"] = {
         "decision_provider": settings.decision_provider,

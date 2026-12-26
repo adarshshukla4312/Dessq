@@ -30,10 +30,19 @@ _MIME_TO_EXT = {
 class VoiceArchiveService:
     """Archives raw audio files on disk with indexed metadata in observability.voice_recordings."""
 
-    def __init__(self, pool: AsyncConnectionPool, base_dir: Path) -> None:
+    def __init__(
+        self,
+        pool: AsyncConnectionPool,
+        base_dir: Path,
+        *,
+        r2_mirror: Any = None,
+        d1_mirror: Any = None,
+    ) -> None:
         self._pool = pool
         self._base_dir = Path(base_dir)
         self._base_dir.mkdir(parents=True, exist_ok=True)
+        self._r2_mirror = r2_mirror
+        self._d1_mirror = d1_mirror
 
     def _extension_for_mime(self, mime_type: str, fallback: str = "bin") -> str:
         clean = mime_type.split(";", 1)[0].strip().lower()
@@ -133,11 +142,43 @@ class VoiceArchiveService:
                 )
             span.attributes["recording_id"] = recording_id
             span.attributes["file_path"] = rel_path
+            r2_key = None
+            if self._r2_mirror is not None and self._r2_mirror.enabled:
+                r2_key = self._r2_mirror.enqueue_audio(
+                    sha256=sha256,
+                    audio_bytes=audio_bytes,
+                    mime_type=mime_type,
+                )
+                if r2_key:
+                    span.attributes["r2_key"] = r2_key
+            if self._d1_mirror is not None and self._d1_mirror.enabled:
+                self._d1_mirror.enqueue_voice_recording(
+                    {
+                        "recording_id": recording_id,
+                        "trace_id": trace_id,
+                        "direction": direction,
+                        "file_path": rel_path,
+                        "r2_key": r2_key,
+                        "mime_type": mime_type,
+                        "byte_size": len(audio_bytes),
+                        "sha256": sha256,
+                        "duration_seconds": duration_seconds,
+                        "provider": provider,
+                        "model": model,
+                        "upstream_request_id": upstream_request_id,
+                        "transcript": transcript,
+                        "confidence": confidence,
+                        "word_timings": word_timings,
+                        "guardrail_verdict": guardrail_verdict,
+                        "created_at": datetime.now(UTC).isoformat(),
+                    }
+                )
             return {
                 "recording_id": recording_id,
                 "trace_id": trace_id,
                 "direction": direction,
                 "file_path": rel_path,
+                "r2_key": r2_key,
                 "mime_type": mime_type,
                 "byte_size": len(audio_bytes),
                 "sha256": sha256,
@@ -183,6 +224,19 @@ class VoiceArchiveService:
                     recording_id,
                 ),
             )
+        if self._d1_mirror is not None and self._d1_mirror.enabled:
+            row = await self.get_recording(recording_id)
+            if row is not None:
+                r2_key = None
+                if self._r2_mirror is not None and self._r2_mirror.enabled:
+                    from dessq.voice.r2_store import build_voice_r2_key
+
+                    r2_key = build_voice_r2_key(
+                        str(row["sha256"]),
+                        str(row["mime_type"]),
+                        prefix=self._r2_mirror._prefix,
+                    )
+                self._d1_mirror.enqueue_voice_recording({**row, "r2_key": r2_key})
 
     async def list_recordings(
         self, *, direction: str | None = None, limit: int = 50

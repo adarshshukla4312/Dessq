@@ -23,6 +23,7 @@ from dessq.guardrails.retrieval_guard import RetrievalGuardAndReranker
 from dessq.guardrails.tool_guard import ToolCallGuard
 from dessq.llm.router import SarvamLLMRouter
 from dessq.mcp.client import DessqMCPClient
+from dessq.observability.cloudflare_d1 import CloudflareD1Mirror
 from dessq.observability.langsmith_bridge import LangSmithBridge
 from dessq.observability.logging import configure_logging, get_logger
 from dessq.observability.tracing import TraceRepository, get_current_trace_id, trace_scope
@@ -32,6 +33,7 @@ from dessq.tickets.service import TicketService
 from dessq.voice.archive import VoiceArchiveService
 from dessq.voice.deepgram import DeepgramVoiceClient
 from dessq.voice.pipeline import VoicePipeline
+from dessq.voice.r2_store import VoiceR2Mirror
 
 
 @asynccontextmanager
@@ -50,7 +52,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         limits=httpx.Limits(max_keepalive_connections=20, max_connections=40),
     )
     pool = await create_app_pool(settings.database_url)
-    trace_repo = TraceRepository(pool)
+    r2_mirror = VoiceR2Mirror.from_settings(settings)
+    d1_mirror = CloudflareD1Mirror.from_settings(settings, r2_client=r2_mirror.client)
+    trace_repo = TraceRepository(pool, d1_mirror=d1_mirror)
     embedder = SarvamEmbeddingProvider(settings, client=http_client)
     vector_store = PolicyVectorStore(pool, embedder)
     decision_provider = create_decision_provider(settings, client=http_client)
@@ -77,7 +81,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         langsmith_bridge=langsmith_bridge,
     )
     deepgram = DeepgramVoiceClient(settings)
-    voice_archive = VoiceArchiveService(pool, settings.voice_recordings_dir)
+    voice_archive = VoiceArchiveService(
+        pool,
+        settings.voice_recordings_dir,
+        r2_mirror=r2_mirror,
+        d1_mirror=d1_mirror,
+    )
     voice_pipeline = VoicePipeline(deepgram=deepgram, archive=voice_archive, agent=agent)
 
     # Warm up local ONNX models and MCP tool schema cache to avoid cold-start overhead
@@ -109,6 +118,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.prompt_guard = prompt_guard
     app.state.pii_redactor = pii_redactor
     app.state.langsmith_bridge = langsmith_bridge
+    app.state.d1_mirror = d1_mirror
+    app.state.r2_mirror = r2_mirror
     app.state.mcp_client = mcp_client
     app.state.ticket_service = ticket_service
     app.state.llm_router = llm_router
@@ -127,6 +138,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        d1_mirror.close()
+        r2_mirror.close()
         await http_client.aclose()
         await pool.close()
         logger.info("dessq_backend_stopped")
