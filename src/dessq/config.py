@@ -1,0 +1,99 @@
+"""Typed application settings loaded from environment variables and .env."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Central runtime configuration for Dessq services."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Runtime
+    app_env: str = "development"
+    log_level: str = "INFO"
+    log_dir: Path = Path("./logs")
+    voice_recordings_dir: Path = Path("./data/voice_recordings")
+    policies_dir: Path = Path("./data/policies")
+
+    # PostgreSQL (application read-write + pgvector + observability)
+    database_url: str = "postgresql://dessq_app:dessq_app_dev@localhost:5432/dessq"
+    # PostgreSQL (strict read-only role used only by MCP server)
+    mcp_database_url: str = "postgresql://dessq_mcp_ro:dessq_mcp_ro_dev@localhost:5432/dessq"
+
+    # FastMCP server
+    mcp_server_host: str = "0.0.0.0"
+    mcp_server_port: int = 8001
+    mcp_server_url: str = "http://localhost:8001/mcp"
+
+    # Decision model provider
+    decision_provider: Literal["drex", "sarvam_prism"] = "drex"
+    nace_api_key: SecretStr = Field(default=SecretStr(""))
+    nace_base_url: str = "https://console.nace.ai"
+    drex_model: str = "drex-max-v2.5"
+    sarvam_decision_model: str = "sarvam-prism"
+
+    # Calibrated guardrail & routing thresholds
+    guard_injection_threshold: float = 0.75
+    guard_tool_abuse_threshold: float = 0.75
+    guard_out_of_scope_threshold: float = 0.65
+    guard_answerability_threshold: float = 0.45
+    guard_complexity_score_threshold: float = 1.5
+    guard_pii_audit_threshold: float = 0.60
+    guard_leak_audit_threshold: float = 0.60
+
+    # Sarvam AI dual-model LLM router & embeddings
+    sarvam_api_key: SecretStr = Field(default=SecretStr(""))
+    sarvam_base_url: str = "https://api.sarvam.ai/v2"
+    sarvam_fast_model: str = "sarvam-105b-conversations"
+    sarvam_complex_model: str = "sarvam-105b"
+    sarvam_embedding_model: str = "embeddinggemma-2"
+    sarvam_embedding_dim: int = 768
+
+    # Deepgram voice pipeline
+    deepgram_api_key: SecretStr = Field(default=SecretStr(""))
+    deepgram_base_url: str = "https://api.deepgram.com"
+    deepgram_stt_model: str = "nova-3"
+    deepgram_tts_model: str = "aura-2-thalia-en"
+    deepgram_tts_max_chars: int = 1800
+
+    # Local zero-regex neural PII redactor (fast_gliner Rust ONNX)
+    pii_gliner_model: str = "knowledgator/gliner-pii-edge-v1.0"
+    pii_gliner_onnx_file: str = "onnx/model_quint8.onnx"
+    pii_gliner_threshold: float = 0.40
+    pii_gliner_strict_threshold: float = 0.25
+
+    # Optional monday.com external ticket sync
+    monday_api_key: SecretStr = Field(default=SecretStr(""))
+    monday_board_id: str = ""
+    monday_api_url: str = "https://api.monday.com/v2"
+
+    # HTTP server
+    api_host: str = "0.0.0.0"
+    api_port: int = 8000
+    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def monday_enabled(self) -> bool:
+        return bool(self.monday_api_key.get_secret_value().strip() and self.monday_board_id.strip())
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached singleton Settings instance."""
+    return Settings()
