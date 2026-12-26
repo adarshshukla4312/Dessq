@@ -26,6 +26,7 @@ from dessq.guardrails.retrieval_guard import RetrievalGuardAndReranker
 from dessq.guardrails.tool_guard import ToolCallGuard
 from dessq.llm.router import SarvamLLMRouter
 from dessq.mcp.client import DessqMCPClient
+from dessq.observability.langsmith_bridge import LangSmithBridge
 from dessq.observability.tracing import get_current_trace, trace_span
 from dessq.rag.store import PolicyVectorStore
 from dessq.tickets.service import TicketCategory, TicketPriority, TicketService
@@ -93,6 +94,7 @@ class HelpdeskAgent:
         mcp_client: DessqMCPClient,
         ticket_service: TicketService,
         llm_router: SarvamLLMRouter,
+        langsmith_bridge: LangSmithBridge | None = None,
     ) -> None:
         self._input_guard = input_guard
         self._retrieval_guard = retrieval_guard
@@ -102,6 +104,7 @@ class HelpdeskAgent:
         self._mcp_client = mcp_client
         self._ticket_service = ticket_service
         self._llm_router = llm_router
+        self._langsmith = langsmith_bridge
         self._graph = self._compile_graph()
 
     def _compile_graph(self):
@@ -467,18 +470,38 @@ class HelpdeskAgent:
         session_id: str | None = None,
         channel: str = "text",
     ) -> dict[str, Any]:
+        ctx = get_current_trace()
+        trace_id = ctx.trace_id if ctx else None
+        run_config: dict[str, Any] = {
+            "metadata": {
+                "dessq_trace_id": trace_id,
+                "session_id": session_id,
+                "channel": channel,
+            },
+            "tags": [f"channel:{channel}"],
+        }
+        if trace_id:
+            run_config["run_id"] = trace_id
+
         async with trace_span(
             Component.AGENT_LANGGRAPH,
             "run_helpdesk_graph",
             {"channel": channel, "message_chars": len(user_message)},
         ):
-            final_state: HelpdeskState = await self._graph.ainvoke(
-                {
-                    "user_message": user_message,
-                    "session_id": session_id,
-                    "channel": channel,
-                }
-            )
+            payload = {
+                "user_message": user_message,
+                "session_id": session_id,
+                "channel": channel,
+            }
+            if self._langsmith is not None:
+                with self._langsmith.trace_run(
+                    trace_id=trace_id, session_id=session_id, channel=channel
+                ):
+                    final_state: HelpdeskState = await self._graph.ainvoke(
+                        payload, config=run_config
+                    )
+            else:
+                final_state = await self._graph.ainvoke(payload, config=run_config)
         ctx = get_current_trace()
         return {
             "trace_id": ctx.trace_id if ctx else None,

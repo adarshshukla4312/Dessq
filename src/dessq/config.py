@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     monday_board_id: str = ""
     monday_api_url: str = "https://api.monday.com/v2"
 
+    # Optional LangSmith tracing (complements local Postgres waterfall; client-side PII-anonymized)
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr = Field(default=SecretStr(""))
+    langsmith_project: str = "dessq-helpdesk"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+    langsmith_scrub_pii: bool = True
+
     # HTTP server
     api_host: str = "0.0.0.0"
     api_port: int = 8000
@@ -91,6 +98,10 @@ class Settings(BaseSettings):
     @property
     def monday_enabled(self) -> bool:
         return bool(self.monday_api_key.get_secret_value().strip() and self.monday_board_id.strip())
+
+    @property
+    def langsmith_enabled(self) -> bool:
+        return bool(self.langsmith_tracing and self.langsmith_api_key.get_secret_value().strip())
 
 
 @lru_cache(maxsize=1)

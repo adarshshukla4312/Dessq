@@ -247,6 +247,15 @@ class NeuralPIIRedactor:
                 )
         return self._apply_redactions(text, raw_hits)
 
+    def redact_text_local(self, text: str) -> str:
+        """Synchronously redact PII locally via FastGLiNER ONNX (used by telemetry anonymizers)."""
+        if not text or not text.strip():
+            return text
+        sanitized, _ = self._redact_gliner_sync(
+            text, threshold=self._settings.pii_gliner_threshold
+        )
+        return sanitized
+
     async def _locate_residual_pii(self, sanitized_text: str) -> tuple[str, list[dict[str, Any]]]:
         """Escalation pass using Drex semantic span locator when local NER leaves residual PII."""
         locate_fn = getattr(self._decision_provider, "locate", None)

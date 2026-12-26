@@ -62,6 +62,9 @@ async def health(request: Request) -> dict[str, Any]:
         "deepgram_stt_model": settings.deepgram_stt_model,
         "deepgram_tts_model": settings.deepgram_tts_model,
         "monday_sync_enabled": settings.monday_enabled,
+        "langsmith_tracing_enabled": state.langsmith_bridge.enabled,
+        "langsmith_project": state.langsmith_bridge.project_name,
+        "langsmith_pii_anonymizer": state.langsmith_bridge.pii_scrubbing_enabled,
     }
 
     return {"status": overall, "service": "dessq-backend", "checks": checks}

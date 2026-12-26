@@ -21,6 +21,7 @@ from dessq.guardrails.retrieval_guard import RetrievalGuardAndReranker
 from dessq.guardrails.tool_guard import ToolCallGuard
 from dessq.llm.router import SarvamLLMRouter
 from dessq.mcp.client import DessqMCPClient
+from dessq.observability.langsmith_bridge import LangSmithBridge
 from dessq.observability.logging import configure_logging, get_logger
 from dessq.observability.tracing import TraceRepository, get_current_trace_id, trace_scope
 from dessq.rag.embeddings import SarvamEmbeddingProvider
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         decision_provider, block_threshold=settings.guard_tool_abuse_threshold
     )
     pii_redactor = NeuralPIIRedactor(settings, decision_provider=decision_provider)
+    langsmith_bridge = LangSmithBridge(settings, pii_redactor=pii_redactor)
     mcp_client = DessqMCPClient(settings.mcp_server_url, tool_guard)
     ticket_service = TicketService(pool, settings)
     llm_router = SarvamLLMRouter(settings)
@@ -65,6 +67,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         mcp_client=mcp_client,
         ticket_service=ticket_service,
         llm_router=llm_router,
+        langsmith_bridge=langsmith_bridge,
     )
     deepgram = DeepgramVoiceClient(settings)
     voice_archive = VoiceArchiveService(pool, settings.voice_recordings_dir)
@@ -91,6 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.vector_store = vector_store
     app.state.decision_provider = decision_provider
     app.state.pii_redactor = pii_redactor
+    app.state.langsmith_bridge = langsmith_bridge
     app.state.mcp_client = mcp_client
     app.state.ticket_service = ticket_service
     app.state.llm_router = llm_router

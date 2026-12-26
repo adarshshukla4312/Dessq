@@ -94,3 +94,36 @@ async def test_trace_waterfall_persists_exact_failure_component() -> None:
             await conn.execute("DELETE FROM observability.traces WHERE trace_id = %s", (captured_trace_id,))
     finally:
         await pool.close()
+
+
+def test_langsmith_bridge_disabled_without_key_and_anonymizes_pii_and_secrets() -> None:
+    from dessq.guardrails.pii_redactor import NeuralPIIRedactor
+    from dessq.observability.langsmith_bridge import LangSmithBridge
+
+    settings = get_settings()
+    redactor = NeuralPIIRedactor(settings, decision_provider=None)
+    bridge = LangSmithBridge(settings, pii_redactor=redactor)
+
+    # Opt-in disabled when LANGSMITH_TRACING=false / key unset
+    assert bridge.enabled is False
+
+    raw_tool_trace = {
+        "api_key": "ls_secret_should_never_leave",
+        "employee": {
+            "employee_id": "E102",
+            "ticket_id": "DSQ-2026-1002",
+            "work_email": "priya.nair@dessq.internal",
+            "gov_id_pan": "ABCDE1234F",
+            "summary": "Contact priya.nair@dessq.internal or +91-98450-11202 for E102.",
+        },
+    }
+    anonymized = bridge.anonymize_payload(raw_tool_trace)
+    rendered = json.dumps(anonymized)
+    assert "ls_secret_should_never_leave" not in rendered
+    assert "priya.nair@dessq.internal" not in rendered
+    assert "+91-98450-11202" not in rendered
+    assert "ABCDE1234F" not in rendered
+    assert anonymized["employee"]["employee_id"] == "E102"
+    assert anonymized["employee"]["ticket_id"] == "DSQ-2026-1002"
+    assert anonymized["employee"]["gov_id_pan"] == "[REDACTED_PII_FIELD]"
+
