@@ -1,6 +1,7 @@
 import * as React from "react";
 import { AppShell, type AppView } from "@/components/layout/AppShell";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
+import { ServerWakeBanner } from "@/components/layout/ServerWakeBanner";
 import { getOrCreateSessionId, resetSessionId } from "@/lib/api";
 import type { ChatTurn } from "@/views/ChatView";
 import type { InlineTraceSeed } from "@/components/traces/TraceSidebar";
@@ -102,6 +103,7 @@ export function App() {
 
   return (
     <AppShell activeView={view} onNavigate={(v) => navigate(v)}>
+      <ServerWakeBanner />
       <ErrorBoundary>
         <React.Suspense
           fallback={

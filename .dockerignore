@@ -31,8 +31,6 @@ evals/latest_report.json
 frontend/
 prototypes/
 DESIGN.md
-DEPLOY_RENDER.md
-render.yaml
 
 # Editor / OS metadata
 .DS_Store
