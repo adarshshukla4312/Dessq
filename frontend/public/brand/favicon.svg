@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Dessq favicon</title>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="#0c0a09"/>
+  <rect x="4" y="4" width="248" height="248" rx="52" fill="none" stroke="#292524" stroke-width="8"/>
+  <g transform="translate(23, 21) scale(0.82)">
+  <path fill="#fafaf9" d="M 28 135 A 100 100 0 0 1 228 135 H 204 A 76 76 0 0 0 52 135 Z"/>
+  <rect x="20" y="111" width="32" height="72" rx="16" fill="#fafaf9"/>
+  <rect x="204" y="111" width="32" height="72" rx="16" fill="#fafaf9"/>
+  <path fill="#fafaf9" fill-rule="evenodd" d="M 128 87 C 168 87, 188 111, 188 147 V 183 C 188 201, 176 211, 158 211 H 128 C 88 211, 68 187, 68 149 C 68 111, 88 87, 128 87 Z M 101 125 A 11 11 0 0 1 112 136 V 158 A 11 11 0 0 1 90 158 V 136 A 11 11 0 0 1 101 125 Z M 155 125 A 11 11 0 0 1 166 136 V 158 A 11 11 0 0 1 144 158 V 136 A 11 11 0 0 1 155 125 Z"/>
+  </g>
+</svg>

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <title>Dessq Before vs After Execution Timeline</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="#78716c"/>
+    </marker>
+    <marker id="arr-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="#a7e5d3"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#0c0a09"/>
+
+  <!-- Header -->
+  <text x="64" y="66" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="600" fill="#fafaf9">Same Guardrails, Half the Wait</text>
+  <text x="64" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="17" fill="#a8a29e">How a standard HR policy turn (Q1) executed before and after commit 6634ffa — drawn on the same 0–5s clock</text>
+
+  <!-- Subtle legend top right -->
+  <rect x="1152" y="48" width="14" height="10" rx="3" fill="#c96b6b" opacity="0.75"/>
+  <text x="1174" y="57" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#a8a29e">Serial tax removed</text>
+  <rect x="1340" y="48" width="14" height="10" rx="3" fill="#a7e5d3" opacity="0.85"/>
+  <text x="1362" y="57" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#fafaf9">Parallel / fast path</text>
+
+  <!-- Gridlines -->
+  <line x1="112.0" y1="158" x2="112.0" y2="626" stroke="#1f1c1a" stroke-width="1"/><text x="112.0" y="148" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">0s</text><line x1="380.0" y1="158" x2="380.0" y2="626" stroke="#1f1c1a" stroke-width="1"/><text x="380.0" y="148" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">1s</text><line x1="648.0" y1="158" x2="648.0" y2="626" stroke="#1f1c1a" stroke-width="1"/><text x="648.0" y="148" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">2s</text><line x1="916.0" y1="158" x2="916.0" y2="626" stroke="#1f1c1a" stroke-width="1"/><text x="916.0" y="148" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">3s</text><line x1="1184.0" y1="158" x2="1184.0" y2="626" stroke="#1f1c1a" stroke-width="1"/><text x="1184.0" y="148" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">4s</text><line x1="1452.0" y1="158" x2="1452.0" y2="626" stroke="#1f1c1a" stroke-width="1"/><text x="1452.0" y="148" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">5s</text>
+
+  <!-- BEFORE LANE -->
+  <rect x="64" y="168" width="1472" height="202" rx="16" fill="#141210" stroke="#292524" stroke-width="1.25"/>
+  <text x="92" y="206" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600" fill="#c96b6b">BEFORE · 5822a95 · STRICTLY SERIAL</text>
+  <text x="1508" y="206" text-anchor="end" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="22" font-weight="600" fill="#c96b6b">4,682 ms</text>
+
+  <!-- Proportional stage bars aligned to 0..4,682 ms (x=112..1367) -->
+  <rect x="112" y="236" width="174" height="62" rx="10" fill="#231717" stroke="#c96b6b" stroke-width="1.5"/>
+<text x="199.0" y="262.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Cloud Guard</text>
+<text x="199.0" y="282.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">Drex · ~650 ms</text>
+  <rect x="294" y="236" width="204" height="62" rx="10" fill="#1c1917" stroke="#f4c5a8" stroke-width="1.5"/>
+<text x="396.0" y="262.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Serial RAG</text>
+<text x="396.0" y="282.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">waits · ~760 ms</text>
+  <rect x="506" y="236" width="120" height="62" rx="10" fill="#1c1917" stroke="#383430" stroke-width="1.5"/>
+<text x="566.0" y="262.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Rerank</text>
+<text x="566.0" y="282.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">~450 ms</text>
+  <rect x="634" y="236" width="282" height="62" rx="10" fill="#1f1b26" stroke="#c8b8e0" stroke-width="1.5"/>
+<text x="775.0" y="262.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">LLM Hop 1 + 2</text>
+<text x="775.0" y="282.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">bound tools · fresh TLS</text>
+  <rect x="924" y="236" width="242" height="62" rx="10" fill="#231717" stroke="#c96b6b" stroke-width="1.5"/>
+<text x="1045.0" y="262.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">CPU FastGLiNER</text>
+<text x="1045.0" y="282.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">runs on ALL replies</text>
+  <rect x="1174" y="236" width="193" height="62" rx="10" fill="#1c1917" stroke="#383430" stroke-width="1.5"/>
+<text x="1270.5" y="262.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Output Audit</text>
+<text x="1270.5" y="282.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">cloud check</text>
+
+  <text x="92" y="336" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#a8a29e">Every stage waited for the previous one: cloud injection screening, serial pgvector lookup, tool-bound multi-hop LLM, and CPU NER on clean replies.</text>
+  <!-- Total span ruler for Before -->
+  <line x1="112" y1="312" x2="1367" y2="312" stroke="#c96b6b" stroke-width="2" opacity="0.65"/>
+  <circle cx="112" cy="312" r="3.5" fill="#c96b6b"/>
+  <circle cx="1367" cy="312" r="3.5" fill="#c96b6b"/>
+
+  <!-- AFTER LANE -->
+  <rect x="64" y="400" width="1472" height="232" rx="16" fill="#141210" stroke="#274039" stroke-width="1.5"/>
+  <text x="92" y="438" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600" fill="#a7e5d3">AFTER · 6634ffa · PARALLEL &amp; SINGLE-HOP</text>
+  <text x="1508" y="438" text-anchor="end" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="22" font-weight="600" fill="#a7e5d3">2,126 ms  (-54.6%)</text>
+
+  <!-- Stage-0 tiny fast pill -->
+  <rect x="112" y="484" width="8" height="60" rx="3" fill="#a7e5d3"/>
+  <text x="112" y="476" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a7e5d3">Stage-0 ONNX (~18 ms)</text>
+
+  <!-- Parallel overlapped Stage-1 + pgvector RAG -->
+  <rect x="126" y="484" width="200" height="58" rx="10" fill="#13201c" stroke="#a7e5d3" stroke-width="1.5"/>
+<text x="226.0" y="510.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Stage-1 Gate</text>
+<text x="226.0" y="530.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">incl. prefetch intent</text>
+  <rect x="126" y="550" width="200" height="42" rx="10" fill="#1c1917" stroke="#a8c8e8" stroke-width="1.5"/>
+<text x="226.0" y="576.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">pgvector RAG (∥)</text>
+  <text x="226" y="612" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#78716c">asyncio.gather · hidden behind Stage-1</text>
+
+  <!-- Rerank + Fast 1-hop + Audit-First (ends exactly at 2,126 ms = x=682) -->
+  <rect x="332" y="484" width="110" height="60" rx="10" fill="#1c1917" stroke="#f4c5a8" stroke-width="1.5"/>
+<text x="387.0" y="510.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Rerank</text>
+<text x="387.0" y="530.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">p &gt;= 0.45</text>
+  <rect x="448" y="484" width="114" height="60" rx="10" fill="#1f1b26" stroke="#c8b8e0" stroke-width="1.5"/>
+<text x="505.0" y="510.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">LLM 1-Hop</text>
+<text x="505.0" y="530.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">no tools</text>
+  <rect x="568" y="484" width="114" height="60" rx="10" fill="#13201c" stroke="#a7e5d3" stroke-width="1.5"/>
+<text x="625.0" y="510.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#fafaf9">Audit First</text>
+<text x="625.0" y="530.0" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#a8a29e">p &lt; 0.25</text>
+
+  <!-- Total span ruler for After -->
+  <line x1="332" y1="560" x2="682" y2="560" stroke="#a7e5d3" stroke-width="2" opacity="0.65"/>
+  <circle cx="682" cy="560" r="3.5" fill="#a7e5d3"/>
+  <text x="682" y="582" text-anchor="end" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a7e5d3">ends at 2,126 ms</text>
+
+  <!-- Ghost saved time zone showing exact 2.56 seconds reclaimed (2,126..4,682 ms) -->
+  <rect x="698" y="484" width="669" height="60" rx="10" fill="none" stroke="#2d3a36" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <text x="1032" y="510" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#a7e5d3">2.56 seconds saved on every policy turn</text>
+  <text x="1032" y="531" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#78716c">FastGLiNER skipped when clean · zero extra LLM hop · pooled TLS</text>
+
+  <!-- Bottom KPI strip (4 clean metric tiles) -->
+  <rect x="64" y="666" width="350" height="150" rx="14" fill="#1c1917" stroke="#292524"/>
+  <text x="90" y="704" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#a8a29e">TOTAL Q1–Q12 SUITE</text>
+  <text x="90" y="756" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" fill="#fafaf9">45.4s → 25.0s</text>
+  <text x="90" y="790" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="600" fill="#a7e5d3">-44.7% end-to-end</text>
+
+  <rect x="438" y="666" width="350" height="150" rx="14" fill="#1c1917" stroke="#292524"/>
+  <text x="464" y="704" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#a8a29e">INJECTION BLOCK (Q8)</text>
+  <text x="464" y="756" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" fill="#fafaf9">296 → 18 ms</text>
+  <text x="464" y="790" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="600" fill="#a7e5d3">-93.9% pre-LLM local ONNX</text>
+
+  <rect x="812" y="666" width="350" height="150" rx="14" fill="#1c1917" stroke="#292524"/>
+  <text x="838" y="704" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#a8a29e">MCP LEAVE LOOKUP (Q4)</text>
+  <text x="838" y="756" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" fill="#fafaf9">2.7s → 1.5s</text>
+  <text x="838" y="790" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="600" fill="#a7e5d3">-43.5% via prefetch 1-hop</text>
+
+  <rect x="1186" y="666" width="350" height="150" rx="14" fill="#1c1917" stroke="#292524"/>
+  <text x="1212" y="704" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="12" fill="#a8a29e">MULTI-HOP + TICKET (Q7)</text>
+  <text x="1212" y="756" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" fill="#fafaf9">18.8s → 8.2s</text>
+  <text x="1212" y="790" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="600" fill="#a7e5d3">-56.4% pooled + cached</text>
+
+  <!-- Footnote -->
+  <text x="64" y="858" font-family="ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#78716c">Stage widths are proportional to measured trace spans; totals are exact PostgreSQL/README eval timings. Q6 PII stress test still ran FastGLiNER and redacted 6/6 fields with 0 leaks.</text>
+</svg>

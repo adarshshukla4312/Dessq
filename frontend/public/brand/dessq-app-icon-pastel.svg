@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Dessq app icon (pastel atmospheric)</title>
+  <defs>
+    <radialGradient id="glowMint" cx="0.18" cy="0.18" r="0.72">
+      <stop offset="0%" stop-color="#a7e5d3" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowLavender" cx="0.86" cy="0.22" r="0.68">
+      <stop offset="0%" stop-color="#c8b8e0" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPeach" cx="0.78" cy="0.88" r="0.66">
+      <stop offset="0%" stop-color="#f4c5a8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dessqPastel" x1="44" y1="137" x2="212" y2="137" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7e5d3"/>
+      <stop offset="34%" stop-color="#a8c8e8"/>
+      <stop offset="67%" stop-color="#c8b8e0"/>
+      <stop offset="100%" stop-color="#f4c5a8"/>
+    </linearGradient>
+    <clipPath id="tileClip"><rect x="0" y="0" width="256" height="256" rx="56"/></clipPath>
+  </defs>
+  <g clip-path="url(#tileClip)">
+    <rect x="0" y="0" width="256" height="256" fill="#0c0a09"/>
+    <rect x="0" y="0" width="256" height="256" fill="url(#glowMint)"/>
+    <rect x="0" y="0" width="256" height="256" fill="url(#glowLavender)"/>
+    <rect x="0" y="0" width="256" height="256" fill="url(#glowPeach)"/>
+  </g>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="54.5" fill="none" stroke="#292524" stroke-width="3"/>
+  <g transform="translate(30.72, 28) scale(0.76)">
+  <path fill="url(#dessqPastel)" d="M 37 137 A 91 91 0 0 1 219 137 H 201 A 73 73 0 0 0 55 137 Z"/>
+  <rect x="31" y="116" width="26" height="66" rx="13" fill="#a7e5d3"/>
+  <rect x="199" y="116" width="26" height="66" rx="13" fill="#f4c5a8"/>
+  <path fill="#fafaf9" fill-rule="evenodd" d="M 128 92 C 165 92, 185 114, 185 149 V 183 C 185 200, 173 210, 156 210 H 128 C 91 210, 71 188, 71 151 C 71 114, 91 92, 128 92 Z M 102 130 A 9.5 9.5 0 0 1 111.5 139.5 V 156.5 A 9.5 9.5 0 0 1 92.5 156.5 V 139.5 A 9.5 9.5 0 0 1 102 130 Z M 154 130 A 9.5 9.5 0 0 1 163.5 139.5 V 156.5 A 9.5 9.5 0 0 1 144.5 156.5 V 139.5 A 9.5 9.5 0 0 1 154 130 Z"/>
+  </g>
+</svg>

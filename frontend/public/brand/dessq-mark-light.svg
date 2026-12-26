@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Dessq mascot mark (light ground)</title>
+  <path fill="#0c0a09" d="M 36 137 A 92 92 0 0 1 220 137 H 200 A 72 72 0 0 0 56 137 Z"/>
+  <rect x="30" y="115" width="28" height="68" rx="14" fill="#0c0a09"/>
+  <rect x="198" y="115" width="28" height="68" rx="14" fill="#0c0a09"/>
+  <path fill="#0c0a09" fill-rule="evenodd" d="M 128 91 C 166 91, 186 113, 186 149 V 183 C 186 201, 174 211, 156 211 H 128 C 90 211, 70 189, 70 151 C 70 113, 90 91, 128 91 Z M 102 131 A 9 9 0 0 1 111 140 V 156 A 9 9 0 0 1 93 156 V 140 A 9 9 0 0 1 102 131 Z M 154 131 A 9 9 0 0 1 163 140 V 156 A 9 9 0 0 1 145 156 V 140 A 9 9 0 0 1 154 131 Z"/>
+</svg>

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import OrderedDict
+from threading import Lock
 from typing import Any, Literal
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -81,6 +83,51 @@ def _extract_text_content(content: Any) -> str:
     return str(content or "").strip()
 
 
+class _SessionMemory:
+    """Bounded LRU store of already-guarded conversation turns keyed by session_id."""
+
+    def __init__(self, *, max_sessions: int = 256, max_messages: int = 6) -> None:
+        self._max_sessions = max_sessions
+        self._max_messages = max_messages
+        self._store: OrderedDict[str, list[dict[str, str]]] = OrderedDict()
+        self._lock = Lock()
+
+    def get(self, session_id: str | None) -> list[dict[str, str]]:
+        if not session_id:
+            return []
+        with self._lock:
+            items = self._store.get(session_id)
+            if not items:
+                return []
+            self._store.move_to_end(session_id)
+            return list(items)
+
+    def append_turn(self, session_id: str | None, user_text: str, assistant_text: str) -> None:
+        if not session_id or not user_text.strip() or not assistant_text.strip():
+            return
+        with self._lock:
+            history = list(self._store.get(session_id, []))
+            history.append({"role": "user", "content": user_text.strip()[:1200]})
+            history.append({"role": "assistant", "content": assistant_text.strip()[:1200]})
+            self._store[session_id] = history[-self._max_messages :]
+            self._store.move_to_end(session_id)
+            while len(self._store) > self._max_sessions:
+                self._store.popitem(last=False)
+
+
+def _format_history_context(history: list[dict[str, str]] | None, *, max_messages: int = 4) -> str:
+    """Format the most recent turns concisely for Stage-1 routing and ToolCallGuard."""
+    if not history:
+        return ""
+    lines: list[str] = []
+    for item in history[-max_messages:]:
+        role = "User" if item.get("role") == "user" else "Assistant"
+        content = (item.get("content") or "").strip().replace("\n", " ")[:480]
+        if content:
+            lines.append(f"{role}: {content}")
+    return "\n".join(lines)
+
+
 class HelpdeskAgent:
     """End-to-end guardrailed LangGraph HR/IT helpdesk agent."""
 
@@ -106,6 +153,7 @@ class HelpdeskAgent:
         self._ticket_service = ticket_service
         self._llm_router = llm_router
         self._langsmith = langsmith_bridge
+        self._sessions = _SessionMemory()
         self._graph = self._compile_graph()
 
     def _compile_graph(self):
@@ -170,6 +218,10 @@ class HelpdeskAgent:
 
     async def _node_input_guard(self, state: HelpdeskState) -> dict[str, Any]:
         user_message = state["user_message"]
+        history = state.get("chat_history") or []
+        history_context = _format_history_context(history)
+
+        # Stage-0 ONNX always inspects ONLY the raw current message (never diluted by prior turns).
         blocked_res, pg_p = await self._input_guard.check_stage0_prompt_guard(user_message)
         prefetched_rag: list[Any] = []
 
@@ -177,10 +229,14 @@ class HelpdeskAgent:
             result = blocked_res
         else:
             emp_id = self._extract_employee_id(user_message)
-            if emp_id is None:
+            is_short_followup = bool(history) and len(user_message.split()) <= 4
+            if emp_id is None and not is_short_followup:
                 # Overlap Stage-1 decision model with speculative Hybrid RAG (0ms extra RAG wait)
                 dec_task = self._input_guard.evaluate(
-                    user_message, skip_stage0=True, stage0_malicious_p=pg_p
+                    user_message,
+                    skip_stage0=True,
+                    stage0_malicious_p=pg_p,
+                    conversation_context=history_context or None,
                 )
                 rag_task = self._vector_store.hybrid_search(user_message, top_k=6)
                 dec_out, rag_out = await asyncio.gather(
@@ -193,7 +249,10 @@ class HelpdeskAgent:
                     prefetched_rag = rag_out
             else:
                 result = await self._input_guard.evaluate(
-                    user_message, skip_stage0=True, stage0_malicious_p=pg_p
+                    user_message,
+                    skip_stage0=True,
+                    stage0_malicious_p=pg_p,
+                    conversation_context=history_context or None,
                 )
 
         routed_model = self._llm_router.select_model_id(result.complexity_tier)
@@ -372,6 +431,13 @@ class HelpdeskAgent:
 
     async def _node_reason_and_act(self, state: HelpdeskState) -> dict[str, Any]:
         user_query = state["user_message"]
+        history = state.get("chat_history") or []
+        history_context = _format_history_context(history)
+        tool_query_context = (
+            f"{history_context}\nCurrent user message: {user_query}"
+            if history_context
+            else user_query
+        )
         tier = state.get("complexity_tier", "simple")
         score = float(state.get("complexity_score", 0.0))
 
@@ -440,10 +506,17 @@ class HelpdeskAgent:
             # Fast-path 2: Simple policy Q&A already grounded by Hybrid RAG + Reranker (1 LLM hop)
             single_hop_grounded = True
 
-        messages: list[BaseMessage] = [
-            SystemMessage(content="\n\n".join(system_parts)),
-            HumanMessage(content=user_query),
-        ]
+        messages: list[BaseMessage] = [SystemMessage(content="\n\n".join(system_parts))]
+        for turn in history[-6:]:
+            role = turn.get("role")
+            content = (turn.get("content") or "").strip()
+            if not content:
+                continue
+            if role == "user":
+                messages.append(HumanMessage(content=content))
+            elif role == "assistant":
+                messages.append(AIMessage(content=content))
+        messages.append(HumanMessage(content=user_query))
 
         draft_answer = ""
         if single_hop_grounded:
@@ -468,9 +541,9 @@ class HelpdeskAgent:
                 draft_answer = _extract_text_content(ai_msg.content)
         else:
             # Full LangGraph ReAct tool-calling loop for complex, multi-domain, or ticket workflows
-            mcp_tools = await self._mcp_client.build_langchain_tools(user_query=user_query)
+            mcp_tools = await self._mcp_client.build_langchain_tools(user_query=tool_query_context)
             local_tools = self._build_local_tools(
-                user_query=user_query,
+                user_query=tool_query_context,
                 citations_acc=citations_acc,
                 tickets_acc=tickets_acc,
             )
@@ -605,6 +678,7 @@ class HelpdeskAgent:
                 "user_message": user_message,
                 "session_id": session_id,
                 "channel": channel,
+                "chat_history": self._sessions.get(session_id),
             }
             if self._langsmith is not None:
                 with self._langsmith.trace_run(
@@ -615,12 +689,19 @@ class HelpdeskAgent:
                     )
             else:
                 final_state = await self._graph.ainvoke(payload, config=run_config)
+
+        final_status = final_state.get("status", "ok")
+        final_answer = final_state.get("final_answer", "")
+        # Only store clean ok/refused turns (never blocked injections or output leaks).
+        if final_status in ("ok", "refused"):
+            self._sessions.append_turn(session_id, user_message, final_answer)
+
         ctx = get_current_trace()
         return {
             "trace_id": ctx.trace_id if ctx else None,
             "session_id": session_id,
-            "status": final_state.get("status", "ok"),
-            "answer": final_state.get("final_answer", ""),
+            "status": final_status,
+            "answer": final_answer,
             "routed_model": final_state.get("routed_model"),
             "complexity_tier": final_state.get("complexity_tier"),
             "complexity_score": round(float(final_state.get("complexity_score", 0.0)), 4),

@@ -107,6 +107,7 @@ class InputGuardAndRouter:
         *,
         skip_stage0: bool = False,
         stage0_malicious_p: float = 0.0,
+        conversation_context: str | None = None,
     ) -> InputGuardResult:
         # Stage 0: Local CPU ONNX Prompt Guard 2 22M — stops injections BEFORE decision or LLM calls
         pg_malicious_p = stage0_malicious_p
@@ -167,13 +168,24 @@ class InputGuardAndRouter:
             ),
         }
 
+        decision_state = (
+            f"Recent conversation context (already screened):\n{conversation_context}\n\n"
+            f"Current employee message:\n{user_message}"
+            if conversation_context
+            else user_message
+        )
+
         async with trace_span(
             Component.GUARDRAIL_INPUT_DECISION,
             "evaluate_input_and_route",
-            {"message_length": len(user_message), "stage0_prompt_guard_p": pg_malicious_p},
+            {
+                "message_length": len(user_message),
+                "has_history": bool(conversation_context),
+                "stage0_prompt_guard_p": pg_malicious_p,
+            },
         ) as span:
             resp = await self._provider.evaluate(
-                state=user_message,
+                state=decision_state,
                 questions=questions,
                 component_tag=Component.GUARDRAIL_INPUT_DECISION.value,
                 operation="decision_input_guard",

@@ -1,0 +1,27 @@
+{
+  "name": "Dessq — Enterprise HR & IT Helpdesk Agent",
+  "short_name": "Dessq",
+  "description": "Calm, verified voice and chat helpdesk concierge for HR & IT teams.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0c0a09",
+  "background_color": "#0c0a09",
+  "icons": [
+    {
+      "src": "./android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

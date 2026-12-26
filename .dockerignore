@@ -1,0 +1,40 @@
+# Secrets and local environment overrides
+.env
+.env.*
+!.env.example
+
+# Version control
+.git
+.gitignore
+
+# Local virtualenvs and caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+hf_cache/
+dist/
+build/
+
+# Runtime outputs and logs
+logs/
+*.jsonl
+data/voice_recordings/
+evals/latest_report.json
+
+# Frontend (deployed separately as a static site; not part of backend/MCP images)
+frontend/
+prototypes/
+DESIGN.md
+DEPLOY_RENDER.md
+render.yaml
+
+# Editor / OS metadata
+.DS_Store
+.vscode/
+.idea/

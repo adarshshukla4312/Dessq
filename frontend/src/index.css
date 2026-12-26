@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+/* Class / attribute dark-mode variant (dark is default on initial load) */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Dessq Production Frontend — Dark ElevenLabs DESIGN.md Token Sheet
+ * Locked to dark mode (#0c0a09 / #161412 / #1c1917 / #26221f).
+ * Display substitute: Newsreader (weight 300) for Waldenburg Light (300).
+ */
+
+:root,
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --el-primary: #ffffff;
+  --el-primary-active: #e7e5e4;
+  --el-on-primary: #0c0a09;
+
+  --el-canvas: #0c0a09;
+  --el-canvas-soft: #161412;
+  --el-surface-card: #1c1917;
+  --el-surface-strong: #26221f;
+
+  --el-canvas-deep: #0c0a09;
+  --el-surface-dark: #0c0a09;
+  --el-surface-dark-elevated: #1c1917;
+  --el-on-dark: #ffffff;
+  --el-on-dark-soft: #a8a29e;
+
+  --el-hairline: #292524;
+  --el-hairline-soft: #1f1c1a;
+  --el-hairline-strong: #383430;
+
+  --el-ink: #fafaf9;
+  --el-body: #a8a29e;
+  --el-body-strong: #e7e5e4;
+  --el-muted: #8c857d;
+  --el-muted-soft: #6f6962;
+
+  /* Atmospheric gradient orb stops — decorative orb / accent visuals ONLY */
+  --el-gradient-mint: #a7e5d3;
+  --el-gradient-peach: #f4c5a8;
+  --el-gradient-lavender: #c8b8e0;
+  --el-gradient-sky: #a8c8e8;
+  --el-gradient-rose: #e8b8c4;
+
+  /* Semantic tokens — matte rose for errors/blocks; no loud green dots */
+  --el-semantic-error: #c96b6b;
+
+  --el-font-display: "Newsreader", "EB Garamond", "Times New Roman", Georgia, serif;
+  --el-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --el-font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  --el-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.36);
+
+  /* shadcn CSS variable bridge */
+  --background: var(--el-canvas);
+  --foreground: var(--el-ink);
+  --card: var(--el-surface-card);
+  --card-foreground: var(--el-ink);
+  --popover: var(--el-surface-card);
+  --popover-foreground: var(--el-ink);
+  --primary: var(--el-primary);
+  --primary-foreground: var(--el-on-primary);
+  --secondary: var(--el-surface-strong);
+  --secondary-foreground: var(--el-ink);
+  --muted: var(--el-surface-strong);
+  --muted-foreground: var(--el-muted);
+  --accent: var(--el-surface-strong);
+  --accent-foreground: var(--el-ink);
+  --destructive: var(--el-semantic-error);
+  --destructive-foreground: #0c0a09;
+  --border: var(--el-hairline);
+  --input: var(--el-hairline-strong);
+  --ring: var(--el-ink);
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --font-display: var(--el-font-display);
+  --font-sans: var(--el-font-sans);
+  --font-mono: var(--el-font-mono);
+
+  --color-canvas: var(--el-canvas);
+  --color-canvas-soft: var(--el-canvas-soft);
+  --color-surface-card: var(--el-surface-card);
+  --color-surface-strong: var(--el-surface-strong);
+
+  --color-canvas-deep: var(--el-canvas-deep);
+  --color-surface-dark: var(--el-surface-dark);
+  --color-surface-dark-elevated: var(--el-surface-dark-elevated);
+  --color-on-dark: var(--el-on-dark);
+  --color-on-dark-soft: var(--el-on-dark-soft);
+
+  --color-hairline: var(--el-hairline);
+  --color-hairline-soft: var(--el-hairline-soft);
+  --color-hairline-strong: var(--el-hairline-strong);
+
+  --color-ink: var(--el-ink);
+  --color-body: var(--el-body);
+  --color-body-strong: var(--el-body-strong);
+  --color-muted-text: var(--el-muted);
+  --color-muted-soft: var(--el-muted-soft);
+
+  --color-primary-active: var(--el-primary-active);
+  --color-on-primary: var(--el-on-primary);
+
+  --color-gradient-mint: var(--el-gradient-mint);
+  --color-gradient-peach: var(--el-gradient-peach);
+  --color-gradient-lavender: var(--el-gradient-lavender);
+  --color-gradient-sky: var(--el-gradient-sky);
+  --color-gradient-rose: var(--el-gradient-rose);
+
+  --color-semantic-error: var(--el-semantic-error);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-xxl: 24px;
+  --radius-pill: 9999px;
+
+  --shadow-card-hover: var(--el-shadow-hover);
+}
+
+@layer base {
+  html {
+    background-color: var(--el-canvas);
+    color: var(--el-ink);
+    font-family: var(--el-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--el-canvas);
+    color: var(--el-ink);
+    font-family: var(--el-font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    letter-spacing: 0.16px;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: var(--el-primary);
+    color: var(--el-on-primary);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--el-ink);
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  button,
+  [role="tab"],
+  a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--el-ink);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--el-hairline-strong) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--el-hairline-strong);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--el-muted);
+  }
+
+  .font-display {
+    font-family: var(--el-font-display);
+    font-weight: 300;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+}
+
+@utility tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  body {
+    transition: none;
+  }
+}

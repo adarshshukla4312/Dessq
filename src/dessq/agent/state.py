@@ -9,6 +9,7 @@ class HelpdeskState(TypedDict, total=False):
     user_message: str
     session_id: str | None
     channel: str
+    chat_history: list[dict[str, str]]
 
     # Input guardrail & complexity router outputs
     guardrail_verdict: str

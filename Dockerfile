@@ -21,6 +21,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY src ./src
 COPY services ./services
 COPY data/policies ./data/policies
+COPY db/init ./db/init
 COPY scripts ./scripts
 COPY evals ./evals
 
@@ -56,10 +57,11 @@ COPY --from=builder --chown=dessq:dessq /app/.venv /app/.venv
 COPY --from=builder --chown=dessq:dessq /app/src /app/src
 COPY --from=builder --chown=dessq:dessq /app/services /app/services
 COPY --from=builder --chown=dessq:dessq /app/data/policies /app/data/policies
+COPY --from=builder --chown=dessq:dessq /app/db/init /app/db/init
 COPY --from=builder --chown=dessq:dessq /app/scripts /app/scripts
 COPY --from=builder --chown=dessq:dessq /app/evals /app/evals
 
 USER dessq
 
 EXPOSE 8000 8001
-CMD ["uvicorn", "dessq.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn dessq.api.app:app --host 0.0.0.0 --port \"${PORT:-8000}\""]
