@@ -1,0 +1,66 @@
+"""Dual-model Sarvam AI v2 router (sarvam-105b-conversations vs sarvam-105b)."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from langchain_openai import ChatOpenAI
+
+from dessq.config import Settings
+from dessq.errors import Component, ConfigurationError
+
+ComplexityTier = Literal["simple", "complex"]
+
+
+class SarvamLLMRouter:
+    """Selects the optimal Sarvam-105B deployment per request complexity."""
+
+    def __init__(self, settings: Settings) -> None:
+        api_key = settings.sarvam_api_key.get_secret_value().strip()
+        if not api_key:
+            raise ConfigurationError(
+                component=Component.AGENT_LLM_SARVAM,
+                error_code="SARVAM_API_KEY_MISSING",
+                message="SARVAM_API_KEY is required for Sarvam LLM routing.",
+            )
+        self._api_key = api_key
+        self._base_url = settings.sarvam_base_url.rstrip("/")
+        self.fast_model_id = settings.sarvam_fast_model
+        self.complex_model_id = settings.sarvam_complex_model
+
+    def select_model_id(self, tier: ComplexityTier) -> str:
+        return self.complex_model_id if tier == "complex" else self.fast_model_id
+
+    def get_chat_model(
+        self,
+        tier: ComplexityTier,
+        *,
+        complexity_score: float = 0.0,
+    ) -> tuple[str, ChatOpenAI]:
+        """Return (model_id, ChatOpenAI) tuned for the routed complexity tier."""
+        if tier == "complex":
+            effort = "medium" if complexity_score >= 2.2 else "low"
+            model_id = self.complex_model_id
+            llm = ChatOpenAI(
+                model=model_id,
+                base_url=self._base_url,
+                api_key=self._api_key,
+                temperature=0.4,
+                max_tokens=4096,
+                timeout=60.0,
+                max_retries=3,
+                extra_body={"reasoning_effort": effort},
+            )
+            return model_id, llm
+
+        model_id = self.fast_model_id
+        llm = ChatOpenAI(
+            model=model_id,
+            base_url=self._base_url,
+            api_key=self._api_key,
+            temperature=0.3,
+            max_tokens=2048,
+            timeout=45.0,
+            max_retries=3,
+        )
+        return model_id, llm

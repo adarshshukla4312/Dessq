@@ -23,6 +23,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
     container_name: dessq-mcp-postgres
     restart: unless-stopped
     command: ["uvicorn", "services.mcp_postgres.server:app", "--host", "0.0.0.0", "--port", "8001"]
@@ -51,6 +54,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
     container_name: dessq-backend
     restart: unless-stopped
     command: ["uvicorn", "dessq.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

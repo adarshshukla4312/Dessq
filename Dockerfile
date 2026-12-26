@@ -29,7 +29,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.12-slim AS runtime
 
+ARG APP_UID=1000
+ARG APP_GID=1000
+
 ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONPATH="/app" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME="/app/.cache/huggingface"
@@ -43,7 +47,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --shell /bin/bash dessq \
+RUN groupadd --gid "${APP_GID}" dessq \
+    && useradd --uid "${APP_UID}" --gid "${APP_GID}" --create-home --shell /bin/bash dessq \
     && mkdir -p /app/logs /app/data/voice_recordings /app/.cache/huggingface \
     && chown -R dessq:dessq /app
 
