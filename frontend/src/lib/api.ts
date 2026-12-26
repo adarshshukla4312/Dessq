@@ -246,7 +246,7 @@ async function parseError(res: Response): Promise<DessqApiError> {
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), init);
+    res = await fetch(apiUrl(path), { ...init, cache: "no-store" });
   } catch {
     throw new DessqApiError(
       "Couldn't reach the Dessq server. Make sure the backend is running and try again.",
@@ -292,6 +292,7 @@ export async function sendVoiceTurn(
     res = await fetch(apiUrl("/api/v1/voice/turn"), {
       method: "POST",
       body: form,
+      cache: "no-store",
       signal,
     });
   } catch {
@@ -316,6 +317,7 @@ export async function synthesizeSpeechBlob(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
+      cache: "no-store",
       signal,
     });
   } catch {

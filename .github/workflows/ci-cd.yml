@@ -1,0 +1,425 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy to Freestyle VM (dessq.style.dev)"
+        type: boolean
+        default: true
+      rollback_tag:
+        description: "Optional prior GHCR image SHA tag to redeploy (skips build)"
+        type: string
+        default: ""
+      run_evals:
+        description: "Run live evals/run_evals.py after deploy"
+        type: boolean
+        default: false
+      keep_awake:
+        description: "Leave VM awake after run (still auto-pauses after 5 min idle)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dessq-cicd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GHCR_OWNER: adarshshukla4312
+  FREESTYLE_VM: dessq-demo
+  LIVE_URL: https://dessq.style.dev
+  APP_UID: "1001"
+  APP_GID: "1001"
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      db: ${{ steps.filter.outputs.db }}
+      ci: ${{ steps.filter.outputs.ci }}
+      deploy_needed: ${{ steps.compute.outputs.deploy_needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'src/**'
+              - 'services/**'
+              - 'tests/**'
+              - 'evals/**'
+              - 'scripts/**'
+              - 'data/policies/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - 'Dockerfile'
+              - '.dockerignore'
+            frontend:
+              - 'frontend/**'
+            db:
+              - 'db/**'
+            ci:
+              - '.github/**'
+              - 'docker-compose.yml'
+              - 'docker-compose.prod.yml'
+      - id: compute
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "deploy_needed=${{ inputs.deploy }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ] && \
+               { [ "${{ steps.filter.outputs.backend }}" = "true" ] || \
+                 [ "${{ steps.filter.outputs.frontend }}" = "true" ] || \
+                 [ "${{ steps.filter.outputs.db }}" = "true" ] || \
+                 [ "${{ steps.filter.outputs.ci }}" = "true" ]; }; then
+            echo "deploy_needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy_needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  hygiene:
+    name: Hygiene & compose validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run repository hygiene & secret checks
+        run: python3 scripts/check_repo_hygiene.py
+      - name: Validate workflow YAML & compose manifests
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/**/*.yml', recursive=True)]"
+          touch .env
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.prod.yml config --quiet
+          rm -f .env
+          sh -n scripts/deploy_freestyle.sh
+
+  backend-quality:
+    name: Backend lint, DB isolation & tests
+    needs: changes
+    if: >-
+      inputs.rollback_tag == '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       needs.changes.outputs.backend == 'true' ||
+       needs.changes.outputs.db == 'true' ||
+       needs.changes.outputs.ci == 'true')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: dessq
+          POSTGRES_USER: dessq_app
+          POSTGRES_PASSWORD: dessq_app_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U dessq_app -d dessq"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://dessq_app:dessq_app_ci@127.0.0.1:5432/dessq
+      MCP_DATABASE_URL: postgresql://dessq_mcp_ro:dessq_mcp_ro_ci@127.0.0.1:5432/dessq
+      MCP_DB_USER: dessq_mcp_ro
+      MCP_DB_PASSWORD: dessq_mcp_ro_ci
+      HF_HOME: ${{ github.workspace }}/.cache/huggingface
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Install Python dependencies (frozen lockfile)
+        run: uv sync --frozen
+      - name: Lint with Ruff
+        continue-on-error: true
+        run: uv run ruff check --output-format=github src services tests scripts evals
+      - name: Cache ONNX guardrail models
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.cache/huggingface
+          key: hf-onnx-${{ runner.os }}-v1
+      - name: Bootstrap Postgres schema, seed & verify idempotency
+        run: |
+          uv run python scripts/init_db.py
+          uv run python scripts/init_db.py
+      - name: Run offline, DB-isolation & ONNX pytest suite
+        run: |
+          uv run pytest -v \
+            tests/test_db_isolation.py \
+            tests/test_observability.py \
+            tests/test_voice_chunking.py \
+            tests/test_prompt_guard.py \
+            tests/test_pii_redactor.py::test_gliner_multibyte_unicode_offsets_do_not_drift \
+            tests/test_pii_redactor.py::test_yubikey_hardware_token_not_falsely_redacted
+
+  frontend-quality:
+    name: Frontend typecheck, build & Nginx check
+    needs: changes
+    if: >-
+      inputs.rollback_tag == '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       needs.changes.outputs.frontend == 'true' ||
+       needs.changes.outputs.ci == 'true')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build production bundle
+        run: npm run build
+      - name: Audit bundle for leaked secrets & report sizes
+        run: |
+          if grep -rnE 'lsv2_(pt|sk)_|nace_sk_|github_pat_|gh[pousr]_|BEGIN .*PRIVATE KEY' dist/; then
+            echo "ERROR: Potential secret leaked into frontend dist/!" >&2
+            exit 1
+          fi
+          {
+            echo "### Frontend bundle sizes"
+            echo ""
+            echo "| File | Raw | Gzip |"
+            echo "| :--- | ---: | ---: |"
+            for f in dist/assets/*.js dist/assets/*.css; do
+              [ -f "$f" ] || continue
+              raw=$(wc -c < "$f")
+              gz=$(gzip -c "$f" | wc -c)
+              echo "| \`$(basename "$f")\` | ${raw} B | ${gz} B |"
+            done
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate nginx.conf syntax
+        run: |
+          docker run --rm \
+            --add-host backend:127.0.0.1 \
+            -v "${{ github.workspace }}/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:1.27-alpine nginx -t
+
+  build-and-push:
+    name: Build image (${{ matrix.target }})
+    needs: [changes, hygiene, backend-quality, frontend-quality]
+    if: >-
+      always() &&
+      inputs.rollback_tag == '' &&
+      needs.hygiene.result == 'success' &&
+      (needs.backend-quality.result == 'success' || needs.backend-quality.result == 'skipped') &&
+      (needs.frontend-quality.result == 'success' || needs.frontend-quality.result == 'skipped') &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: backend
+            context: .
+            dockerfile: ./Dockerfile
+            image: dessq-backend
+            build_args: |
+              APP_UID=${{ env.APP_UID }}
+              APP_GID=${{ env.APP_GID }}
+          - target: frontend
+            context: ./frontend
+            dockerfile: ./frontend/Dockerfile
+            image: dessq-frontend
+            build_args: ""
+    outputs:
+      image_tag: ${{ steps.meta.outputs.sha_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: |
+          sha_tag="sha-${GITHUB_SHA::12}"
+          echo "sha_tag=$sha_tag" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "push=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: steps.meta.outputs.push == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push ${{ matrix.image }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: ${{ steps.meta.outputs.push == 'true' }}
+          build-args: ${{ matrix.build_args }}
+          tags: |
+            ghcr.io/${{ env.GHCR_OWNER }}/${{ matrix.image }}:${{ steps.meta.outputs.sha_tag }}
+            ghcr.io/${{ env.GHCR_OWNER }}/${{ matrix.image }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=dessq-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=dessq-${{ matrix.target }}
+
+  deploy:
+    name: Deploy to Freestyle VM
+    needs: [changes, hygiene, build-and-push]
+    if: >-
+      always() &&
+      needs.hygiene.result == 'success' &&
+      (
+        (inputs.rollback_tag != '') ||
+        (needs.changes.outputs.deploy_needed == 'true' && needs.build-and-push.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: production
+      url: https://dessq.style.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Deploy immutable images to Freestyle VM
+        env:
+          FREESTYLE_API_KEY: ${{ secrets.FREESTYLE_API_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          if [ -z "$FREESTYLE_API_KEY" ]; then
+            echo "ERROR: FREESTYLE_API_KEY repo secret is missing." >&2
+            exit 1
+          fi
+          TAG="${{ inputs.rollback_tag }}"
+          SKIP_SYNC="false"
+          if [ -z "$TAG" ]; then
+            TAG="sha-${GITHUB_SHA::12}"
+          else
+            SKIP_SYNC="true"
+          fi
+          echo "TARGET_TAG=$TAG" >> "$GITHUB_ENV"
+
+          # Capture previous deployed tag from VM for smoke-test auto-rollback
+          PREV="$(npx -y freestyle@latest vm exec --linux-user root "$FREESTYLE_VM" '--' \
+            sh -c "awk -F= '/^DEPLOYED_TAG=/{print \$2}' /opt/dessq/.deploy_state 2>/dev/null | tail -n 1 || true" || true)"
+          PREV="$(printf '%s' "$PREV" | tr -d '[:space:]')"
+          echo "PREV_TAG=$PREV" >> "$GITHUB_ENV"
+
+          SCRIPT_B64="$(base64 -w0 scripts/deploy_freestyle.sh)"
+          npx -y freestyle@latest vm exec \
+            --linux-user root \
+            --timeout-ms 420000 \
+            --env "GHCR_OWNER=$GHCR_OWNER" \
+            --env "IMAGE_TAG=$TAG" \
+            --env "DEPLOY_REF=$GITHUB_SHA" \
+            --env "SKIP_GIT_SYNC=$SKIP_SYNC" \
+            --env "GHCR_USER=$GHCR_USER" \
+            --env "GHCR_TOKEN=$GHCR_TOKEN" \
+            "$FREESTYLE_VM" '--' \
+            sh -c "echo '$SCRIPT_B64' | base64 -d | sh"
+
+      - name: Run live smoke tests (HTTP, no-cache, Stage-0 guard, WSS)
+        id: smoke
+        run: |
+          python3 -m pip install --quiet websockets
+          python3 scripts/smoke_test.py \
+            --base-url "$LIVE_URL" \
+            --check-ws \
+            --require-langsmith \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Auto-rollback if smoke tests failed
+        if: failure() && steps.smoke.outcome == 'failure' && env.PREV_TAG != '' && env.PREV_TAG != env.TARGET_TAG
+        env:
+          FREESTYLE_API_KEY: ${{ secrets.FREESTYLE_API_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          echo "Smoke tests failed; rolling back to $PREV_TAG"
+          SCRIPT_B64="$(base64 -w0 scripts/deploy_freestyle.sh)"
+          npx -y freestyle@latest vm exec \
+            --linux-user root \
+            --timeout-ms 300000 \
+            --env "GHCR_OWNER=$GHCR_OWNER" \
+            --env "IMAGE_TAG=$PREV_TAG" \
+            --env "SKIP_GIT_SYNC=true" \
+            --env "GHCR_USER=$GHCR_USER" \
+            --env "GHCR_TOKEN=$GHCR_TOKEN" \
+            "$FREESTYLE_VM" '--' \
+            sh -c "echo '$SCRIPT_B64' | base64 -d | sh"
+          echo "> Rolled back to \`$PREV_TAG\` after smoke tests failed." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Write deployment summary
+        if: always()
+        run: |
+          {
+            echo "### Freestyle deployment"
+            echo ""
+            echo "- **URL:** $LIVE_URL"
+            echo "- **VM:** \`$FREESTYLE_VM\` (auto-pauses after 5 min idle)"
+            echo "- **Image tag:** \`${TARGET_TAG:-unknown}\`"
+            echo "- **Previous tag:** \`${PREV_TAG:-none}\`"
+            echo "- **Smoke tests:** \`${{ steps.smoke.outcome }}\`"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pause Freestyle VM after deploy
+        if: always() && (github.event_name != 'workflow_dispatch' || (inputs.keep_awake != true && inputs.run_evals != true))
+        env:
+          FREESTYLE_API_KEY: ${{ secrets.FREESTYLE_API_KEY }}
+        run: |
+          npx -y freestyle@latest vm pause "$FREESTYLE_VM" --output json >/dev/null || true
+          echo "Paused $FREESTYLE_VM"
+
+  evals:
+    name: Optional live evaluation suite
+    needs: deploy
+    if: always() && inputs.run_evals == true && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --quiet httpx
+      - name: Run live eval suite against production URL
+        run: python3 evals/run_evals.py --base-url "$LIVE_URL"
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-${{ github.sha }}
+          path: evals/latest_report.json
+          if-no-files-found: ignore
+      - name: Pause Freestyle VM after evals
+        if: always() && inputs.keep_awake != true
+        env:
+          FREESTYLE_API_KEY: ${{ secrets.FREESTYLE_API_KEY }}
+        run: npx -y freestyle@latest vm pause "$FREESTYLE_VM" --output json >/dev/null || true

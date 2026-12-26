@@ -69,13 +69,3 @@ INSERT INTO hr_it.it_assets (
     ('AST-4016', 'E114', 'Laptop',       'MacBook Pro 14" M3',          'SN-DSQ-MBP-4016', '2024-06-17', '2027-06-17', 'macOS 15.1',    true),
     ('AST-4017', 'E115', 'Laptop',       'ThinkPad X1 Carbon Gen 12',   'SN-DSQ-TPD-4017', '2024-09-02', '2027-09-02', 'Ubuntu 24.04',  true)
 ON CONFLICT (asset_tag) DO NOTHING;
-
--- Baseline Helpdesk Tickets
-INSERT INTO hr_it.tickets (
-    ticket_id, employee_id, category, priority, subject, description, status, external_provider
-) VALUES
-    ('DSQ-2026-1001', 'E109', 'IT', 'HIGH',   'MDM compliance patch required on macOS', 'AST-4011 flagged for OS version drift below macOS 15.0 baseline.', 'OPEN',        'local_postgres'),
-    ('DSQ-2026-1002', 'E102', 'IT', 'LOW',    'Battery cycle check before refresh',     'Requesting battery health diagnostic ahead of warranty window.',   'IN_PROGRESS', 'local_postgres'),
-    ('DSQ-2026-1003', 'E106', 'HR', 'MEDIUM', 'Hybrid desk locker assignment',        'Requesting dedicated locker allocation at Bengaluru office.',       'RESOLVED',    'local_postgres'),
-    ('DSQ-2026-1004', 'E111', 'HR', 'LOW',    'FY2026 carry-forward verification',      'Confirming leave carry-forward cap applied from FY2025.',          'CLOSED',      'local_postgres')
-ON CONFLICT (ticket_id) DO NOTHING;
