@@ -97,10 +97,13 @@ async def test_trace_waterfall_persists_exact_failure_component() -> None:
 
 
 def test_langsmith_bridge_disabled_without_key_and_anonymizes_pii_and_secrets() -> None:
+    from pydantic import SecretStr
+
+    from dessq.config import Settings
     from dessq.guardrails.pii_redactor import NeuralPIIRedactor
     from dessq.observability.langsmith_bridge import LangSmithBridge
 
-    settings = get_settings()
+    settings = Settings(langsmith_tracing=False, langsmith_api_key=SecretStr(""))
     redactor = NeuralPIIRedactor(settings, decision_provider=None)
     bridge = LangSmithBridge(settings, pii_redactor=redactor)
 
@@ -114,8 +117,15 @@ def test_langsmith_bridge_disabled_without_key_and_anonymizes_pii_and_secrets() 
             "ticket_id": "DSQ-2026-1002",
             "work_email": "priya.nair@dessq.internal",
             "gov_id_pan": "ABCDE1234F",
-            "summary": "Contact priya.nair@dessq.internal or +91-98450-11202 for E102.",
+            "content": "Contact priya.nair@dessq.internal or +91-98450-11202 for E102.",
         },
+        "tool_json": json.dumps(
+            {
+                "employee_id": "E102",
+                "gov_id_pan": "ABCDE1234F",
+                "bank_account_last4": "8841",
+            }
+        ),
     }
     anonymized = bridge.anonymize_payload(raw_tool_trace)
     rendered = json.dumps(anonymized)
@@ -123,6 +133,7 @@ def test_langsmith_bridge_disabled_without_key_and_anonymizes_pii_and_secrets() 
     assert "priya.nair@dessq.internal" not in rendered
     assert "+91-98450-11202" not in rendered
     assert "ABCDE1234F" not in rendered
+    assert "8841" not in rendered
     assert anonymized["employee"]["employee_id"] == "E102"
     assert anonymized["employee"]["ticket_id"] == "DSQ-2026-1002"
     assert anonymized["employee"]["gov_id_pan"] == "[REDACTED_PII_FIELD]"
