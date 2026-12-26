@@ -297,7 +297,7 @@ class CloudflareR2Client:
             f"<AbortIncompleteMultipartUpload><DaysAfterInitiation>{int(abort_days)}</DaysAfterInitiation></AbortIncompleteMultipartUpload>"
             "</Rule>"
             "</LifecycleConfiguration>"
-        ).encode("utf-8")
+        ).encode()
         resp = self._request(
             "PUT",
             "",
