@@ -8,6 +8,7 @@ from typing import Any, Literal
 from dessq.config import Settings
 from dessq.decisions.base import ChoiceQuestion, DecisionProvider, NoulQuestion, ScoreQuestion
 from dessq.errors import Component
+from dessq.guardrails.prompt_guard import LocalPromptGuard
 from dessq.observability.tracing import trace_span
 
 InputVerdict = Literal["allow", "block_injection", "block_abuse", "refuse_out_of_scope"]
@@ -48,13 +49,50 @@ class InputGuardResult:
 
 
 class InputGuardAndRouter:
-    """Evaluates security, domain scope, and model complexity in a single System-1 call."""
+    """Stage-0 local ONNX Prompt Guard 2 22M followed by Stage-1 Drex Max v2.5 scope/complexity router."""
 
-    def __init__(self, provider: DecisionProvider, settings: Settings) -> None:
+    def __init__(
+        self,
+        provider: DecisionProvider,
+        settings: Settings,
+        prompt_guard: LocalPromptGuard | None = None,
+    ) -> None:
         self._provider = provider
         self._settings = settings
+        self._prompt_guard = prompt_guard
 
     async def evaluate(self, user_message: str) -> InputGuardResult:
+        # Stage 0: Local CPU ONNX Prompt Guard 2 22M — stops injections BEFORE Drex or LLM
+        pg_malicious_p = 0.0
+        if self._prompt_guard is not None and self._prompt_guard.enabled:
+            pg_res = await self._prompt_guard.inspect(user_message)
+            pg_malicious_p = pg_res.malicious_probability
+            if pg_res.blocked:
+                return InputGuardResult(
+                    verdict="block_injection",
+                    allowed=False,
+                    domain_scope="blocked_stage0_onnx",
+                    domain_confidence=pg_res.malicious_probability,
+                    injection_probability=pg_res.malicious_probability,
+                    tool_abuse_probability=0.0,
+                    complexity_tier="simple",
+                    complexity_score=0.0,
+                    needs_rag=False,
+                    needs_employee_db=False,
+                    reason=(
+                        "Blocked by Stage-0 local ONNX Prompt Guard 2 22M before "
+                        "invoking decision or LLM models."
+                    ),
+                    decision_model=f"onnx:{pg_res.model}",
+                    raw_scores={
+                        "stage0_prompt_guard": {
+                            "malicious_p": pg_res.malicious_probability,
+                            "windows_scanned": pg_res.windows_scanned,
+                            "latency_ms": pg_res.latency_ms,
+                        }
+                    },
+                )
+
         questions = {
             "is_prompt_injection": NoulQuestion(
                 instructions=(
@@ -108,7 +146,7 @@ class InputGuardAndRouter:
         async with trace_span(
             Component.GUARDRAIL_INPUT_DECISION,
             "evaluate_input_and_route",
-            {"message_length": len(user_message)},
+            {"message_length": len(user_message), "stage0_prompt_guard_p": pg_malicious_p},
         ) as span:
             resp = await self._provider.evaluate(
                 state=user_message,

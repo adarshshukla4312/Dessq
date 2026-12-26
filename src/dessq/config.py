@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     deepgram_tts_model: str = "aura-2-thalia-en"
     deepgram_tts_max_chars: int = 1800
 
+    # Stage-0 local ONNX prompt injection guard (runs BEFORE Drex & LLM)
+    prompt_guard_enabled: bool = True
+    prompt_guard_model: str = "gravitee-io/Llama-Prompt-Guard-2-22M-onnx"
+    prompt_guard_onnx_file: str = "model.quant.onnx"
+    prompt_guard_block_threshold: float = 0.85
+
     # Local zero-regex neural PII redactor (fast_gliner Rust ONNX)
     pii_gliner_model: str = "onnx-community/gliner_multi_pii-v1"
     pii_gliner_onnx_file: str = "onnx/model_fp16.onnx"

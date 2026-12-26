@@ -17,8 +17,10 @@ flowchart TD
     API -->|"POST /api/v1/chat"| Graph["LangGraph 1.3 StateGraph"]
 
     subgraph Pipeline["Guardrailed Agent Pipeline"]
-        Graph --> InGuard["InputGuardAndRouter<br/>Drex Max v2.5 (POST /v1/systemone)<br/>Injection / Abuse / Scope / Complexity"]
-        InGuard -->|"Blocked / Out-of-Scope"| Refuse["Deterministic Safe Refusal<br/>(LLM skipped)"]
+        Graph --> PG0["Stage-0 Local ONNX Prompt Guard 2 22M<br/>(~20ms CPU, blocks injections before Drex/LLM)"]
+        PG0 -->|"Malicious >= 0.85"| Refuse["Deterministic Safe Refusal<br/>(0 Drex & 0 LLM tokens)"]
+        PG0 -->|"Benign"| InGuard["InputGuardAndRouter<br/>Drex Max v2.5 (POST /v1/systemone)<br/>Abuse / Scope / Complexity"]
+        InGuard -->|"Blocked / Out-of-Scope"| Refuse
         InGuard -->|"Needs Policy RAG"| RAG["Hybrid pgvector Search<br/>HNSW Cosine + tsvector RRF (k=60)"]
         RAG --> Rerank["RetrievalGuardAndReranker<br/>Drex Max v2.5 Rerank + Answerability Gate"]
         Rerank -->|"Unanswerable Policy"| Unans["Unanswerable Refusal<br/>(Offers Ticket Escalation)"]
@@ -45,7 +47,7 @@ flowchart TD
 
 | Subsystem | Implementation | Architectural Rationale |
 |---|---|---|
-| **Guardrails & Routing** | **Nace.AI `drex-max-v2.5`** (`POST /v1/systemone`, swappable with `sarvam-prism`) | Replaces brittle regex rules and slow generative judges with a single batched System-1 forward pass (~25–42 ms model eval) returning calibrated probabilities for prompt injection, tool/data abuse, domain scope, and complexity routing. |
+| **Stage-0 Injection Guard & Routing** | **Local ONNX `Llama-Prompt-Guard-2-22M`** (`model.quant.onnx`, ~20 ms CPU) + **Nace.AI `drex-max-v2.5`** (`POST /v1/systemone`) | Dedicated quantized ONNX prompt-injection classifier stops direct injections and jailbreaks on CPU **before** any cloud decision model or LLM is invoked (0 Drex credits, 0 LLM tokens). Clean queries proceed to a single batched `drex-max-v2.5` System-1 forward pass for domain scope, tool/data abuse, and complexity routing. |
 | **Dual-Model LLM Routing** | **Sarvam AI `/v2`** (`sarvam-105b-conversations` & `deepseekv4.1-flash-1214`) | Routed by `drex-max-v2.5` calibrated complexity scoring (not mechanistic keyword rules). Low-complexity lookups and single-policy questions route to `sarvam-105b-conversations` (reasoning off, low latency). Multi-domain synthesis, policy eligibility checks, and chained DB+ticket workflows route to `deepseekv4.1-flash-1214` (reasoning enabled + parallel tool calling) on the same Sarvam `/v2` endpoint. |
 | **Hybrid RAG** | **PostgreSQL 16 + `pgvector` HNSW + `tsvector` RRF** (`embeddinggemma-2`, 768-dim) | Single-SQL Reciprocal Rank Fusion combines dense cosine similarity with exact lexical matching. Official asymmetric `embeddinggemma-2` task prefixes are applied at ingest and query time. `RetrievalGuardAndReranker` scores chunk relevance and gates unanswerable queries before generation. |
 | **Database MCP Isolation** | **Standalone FastMCP 4.2** (`services/mcp_postgres/server.py`, Streamable HTTP) | Connects exclusively through PostgreSQL role `dessq_mcp_ro` configured with `default_transaction_read_only = on`, `5000ms` statement timeout, and `USAGE`/`SELECT` restricted to `hr_it.*`. Write mutations and access to `rag.*` / `observability.*` are rejected by the PostgreSQL engine itself. |

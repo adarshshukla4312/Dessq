@@ -11,6 +11,7 @@ class Component(StrEnum):
     VOICE_ARCHIVE = "voice.archive"
     VOICE_STT_DEEPGRAM = "voice.stt.deepgram"
     VOICE_TTS_DEEPGRAM = "voice.tts.deepgram"
+    GUARDRAIL_INPUT_PROMPT_GUARD = "guardrail.input.prompt_guard"
     GUARDRAIL_INPUT_DECISION = "guardrail.input.decision"
     GUARDRAIL_RETRIEVAL_DECISION = "guardrail.retrieval.decision"
     GUARDRAIL_TOOL_DECISION = "guardrail.tool.decision"

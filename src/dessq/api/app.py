@@ -17,6 +17,7 @@ from dessq.decisions.factory import create_decision_provider
 from dessq.errors import DessqError
 from dessq.guardrails.input_guard import InputGuardAndRouter
 from dessq.guardrails.pii_redactor import NeuralPIIRedactor
+from dessq.guardrails.prompt_guard import LocalPromptGuard
 from dessq.guardrails.retrieval_guard import RetrievalGuardAndReranker
 from dessq.guardrails.tool_guard import ToolCallGuard
 from dessq.llm.router import SarvamLLMRouter
@@ -48,7 +49,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     embedder = SarvamEmbeddingProvider(settings)
     vector_store = PolicyVectorStore(pool, embedder)
     decision_provider = create_decision_provider(settings)
-    input_guard = InputGuardAndRouter(decision_provider, settings)
+    prompt_guard = LocalPromptGuard(settings)
+    input_guard = InputGuardAndRouter(decision_provider, settings, prompt_guard=prompt_guard)
     retrieval_guard = RetrievalGuardAndReranker(decision_provider, settings)
     tool_guard = ToolCallGuard(
         decision_provider, block_threshold=settings.guard_tool_abuse_threshold
@@ -73,7 +75,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     voice_archive = VoiceArchiveService(pool, settings.voice_recordings_dir)
     voice_pipeline = VoicePipeline(deepgram=deepgram, archive=voice_archive, agent=agent)
 
-    # Warm up local Rust ONNX PII model so live requests avoid cold start
+    # Warm up local ONNX models (Prompt Guard 2 22M + Rust GLiNER-PII) to avoid cold start
+    await prompt_guard.warmup()
     await pii_redactor.warmup()
 
     # Idempotent policy bootstrap on fresh database volumes
@@ -93,6 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.trace_repo = trace_repo
     app.state.vector_store = vector_store
     app.state.decision_provider = decision_provider
+    app.state.prompt_guard = prompt_guard
     app.state.pii_redactor = pii_redactor
     app.state.langsmith_bridge = langsmith_bridge
     app.state.mcp_client = mcp_client

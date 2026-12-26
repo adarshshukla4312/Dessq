@@ -39,6 +39,17 @@ async def health(request: Request) -> dict[str, Any]:
         overall = "degraded"
         checks["mcp_postgres"] = {"status": "error", "error": str(exc)}
 
+    checks["prompt_guard_onnx"] = {
+        "status": (
+            "disabled"
+            if not settings.prompt_guard_enabled
+            else ("ok" if state.prompt_guard.is_loaded else "warming")
+        ),
+        "model": settings.prompt_guard_model,
+        "onnx_file": settings.prompt_guard_onnx_file,
+        "block_threshold": settings.prompt_guard_block_threshold,
+    }
+
     checks["pii_ner_gliner"] = {
         "status": "ok" if state.pii_redactor.is_loaded else "warming",
         "model": settings.pii_gliner_model,
