@@ -69,9 +69,9 @@ class Settings(BaseSettings):
     deepgram_tts_max_chars: int = 1800
 
     # Local zero-regex neural PII redactor (fast_gliner Rust ONNX)
-    pii_gliner_model: str = "knowledgator/gliner-pii-edge-v1.0"
-    pii_gliner_onnx_file: str = "onnx/model_quint8.onnx"
-    pii_gliner_threshold: float = 0.40
+    pii_gliner_model: str = "onnx-community/gliner_multi_pii-v1"
+    pii_gliner_onnx_file: str = "onnx/model_fp16.onnx"
+    pii_gliner_threshold: float = 0.45
     pii_gliner_strict_threshold: float = 0.25
 
     # Optional monday.com external ticket sync
