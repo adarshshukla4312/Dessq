@@ -241,8 +241,8 @@ jobs:
             dockerfile: ./Dockerfile
             image: dessq-backend
             build_args: |
-              APP_UID=${{ env.APP_UID }}
-              APP_GID=${{ env.APP_GID }}
+              APP_UID=${{ vars.APP_UID || '1001' }}
+              APP_GID=${{ vars.APP_GID || '1001' }}
           - target: frontend
             context: ./frontend
             dockerfile: ./frontend/Dockerfile
