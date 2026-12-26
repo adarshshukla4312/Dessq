@@ -19,10 +19,12 @@ class HelpdeskState(TypedDict, total=False):
     complexity_score: float
     needs_rag: bool
     needs_employee_db: bool
+    mcp_prefetch_intent: str
     routed_model: str
     input_guard_detail: dict[str, Any]
 
     # Retrieval & reranking outputs
+    prefetched_rag_candidates: list[Any]
     policy_chunks: list[dict[str, Any]]
     citations: list[dict[str, Any]]
     retrieval_answerable: bool

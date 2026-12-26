@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -44,11 +45,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     logger = get_logger("dessq.api")
 
+    http_client = httpx.AsyncClient(
+        timeout=30.0,
+        limits=httpx.Limits(max_keepalive_connections=20, max_connections=40),
+    )
     pool = await create_app_pool(settings.database_url)
     trace_repo = TraceRepository(pool)
-    embedder = SarvamEmbeddingProvider(settings)
+    embedder = SarvamEmbeddingProvider(settings, client=http_client)
     vector_store = PolicyVectorStore(pool, embedder)
-    decision_provider = create_decision_provider(settings)
+    decision_provider = create_decision_provider(settings, client=http_client)
     prompt_guard = LocalPromptGuard(settings)
     input_guard = InputGuardAndRouter(decision_provider, settings, prompt_guard=prompt_guard)
     retrieval_guard = RetrievalGuardAndReranker(decision_provider, settings)
@@ -59,7 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     langsmith_bridge = LangSmithBridge(settings, pii_redactor=pii_redactor)
     mcp_client = DessqMCPClient(settings.mcp_server_url, tool_guard)
     ticket_service = TicketService(pool, settings)
-    llm_router = SarvamLLMRouter(settings)
+    llm_router = SarvamLLMRouter(settings, http_client=http_client)
     agent = HelpdeskAgent(
         input_guard=input_guard,
         retrieval_guard=retrieval_guard,
@@ -75,9 +80,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     voice_archive = VoiceArchiveService(pool, settings.voice_recordings_dir)
     voice_pipeline = VoicePipeline(deepgram=deepgram, archive=voice_archive, agent=agent)
 
-    # Warm up local ONNX models (Prompt Guard 2 22M + Rust GLiNER-PII) to avoid cold start
+    # Warm up local ONNX models and MCP tool schema cache to avoid cold-start overhead
     await prompt_guard.warmup()
     await pii_redactor.warmup()
+    try:
+        await mcp_client.warmup()
+    except Exception as exc:
+        logger.warning("startup_mcp_warmup_failed", error=str(exc))
 
     # Idempotent policy bootstrap on fresh database volumes
     try:
@@ -92,6 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.error("startup_ingest_failed", error=str(exc))
 
     app.state.settings = settings
+    app.state.http_client = http_client
     app.state.pool = pool
     app.state.trace_repo = trace_repo
     app.state.vector_store = vector_store
@@ -110,12 +120,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info(
         "dessq_backend_ready",
         decision_provider=settings.decision_provider,
+        decision_model=settings.active_decision_model,
         fast_model=settings.sarvam_fast_model,
         complex_model=settings.sarvam_complex_model,
     )
     try:
         yield
     finally:
+        await http_client.aclose()
         await pool.close()
         logger.info("dessq_backend_stopped")
 

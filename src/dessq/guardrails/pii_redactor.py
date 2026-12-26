@@ -357,39 +357,64 @@ class NeuralPIIRedactor:
                 passes_run=0,
             )
 
-        # Pass 1: Fast local zero-regex Rust ONNX GLiNER-PII extraction
+        sanitized = text
+        redactions: list[dict[str, Any]] = []
+        passes = 0
+
+        # Inverted Audit-First Output Guard: run ~130ms calibrated decision audit first.
+        # On ~95% of clean turns (pii_p < 0.25), skip the ~500-1000ms CPU FastGLiNER pass.
+        if self._decision_provider is not None:
+            pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
+            if pii_p < self._settings.guard_pii_gliner_trigger_threshold:
+                leaked = leak_p >= self._settings.guard_leak_audit_threshold
+                return PIIRedactionResult(
+                    text=sanitized,
+                    redactions=[],
+                    audit_passed=not leaked,
+                    leaked_instructions=leaked,
+                    pii_audit_probability=pii_p,
+                    leak_audit_probability=leak_p,
+                    passes_run=0,
+                    blocked_output=leaked,
+                )
+        else:
+            pii_p, leak_p = 0.0, 0.0
+
+        # Pass 1: Local zero-regex Rust ONNX GLiNER-PII extraction (with Indian PAN/Aadhaar labels)
         async with trace_span(
             Component.GUARDRAIL_OUTPUT_PII_NER,
             "redact_pii_gliner_fp16",
-            {"input_chars": len(text), "model": self._settings.pii_gliner_model},
+            {"input_chars": len(sanitized), "model": self._settings.pii_gliner_model},
         ) as span:
             async with self._load_lock:
-                sanitized, redactions = await asyncio.to_thread(
+                sanitized, pass1_redactions = await asyncio.to_thread(
                     self._redact_gliner_sync,
-                    text,
+                    sanitized,
                     threshold=self._settings.pii_gliner_threshold,
                 )
+            redactions.extend(pass1_redactions)
             passes = 1
-            span.attributes["pass1_redactions"] = len(redactions)
+            span.attributes["pass1_redactions"] = len(pass1_redactions)
 
-        # Audit via Drex Max v2.5
-        pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
+        # Post-redaction audit
+        if self._decision_provider is not None:
+            pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
 
-        # Pass 2 (Escalation only when audit flags residual PII)
-        if pii_p >= self._settings.guard_pii_audit_threshold:
-            if getattr(self._decision_provider, "locate", None) is not None:
-                sanitized, pass2_redactions = await self._locate_residual_pii(sanitized)
-            else:
-                async with self._load_lock:
-                    sanitized, pass2_redactions = await asyncio.to_thread(
-                        self._redact_gliner_sync,
-                        sanitized,
-                        threshold=self._settings.pii_gliner_strict_threshold,
-                    )
-            redactions.extend(pass2_redactions)
-            passes = 2
-            if pass2_redactions:
-                pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
+            # Pass 2 (Escalation only if residual PII still remains after Pass 1)
+            if pii_p >= self._settings.guard_pii_audit_threshold:
+                if getattr(self._decision_provider, "locate", None) is not None:
+                    sanitized, pass2_redactions = await self._locate_residual_pii(sanitized)
+                else:
+                    async with self._load_lock:
+                        sanitized, pass2_redactions = await asyncio.to_thread(
+                            self._redact_gliner_sync,
+                            sanitized,
+                            threshold=self._settings.pii_gliner_strict_threshold,
+                        )
+                redactions.extend(pass2_redactions)
+                passes = 2
+                if pass2_redactions:
+                    pii_p, leak_p = await self._audit_output(sanitized, user_query=user_query)
 
         leaked = leak_p >= self._settings.guard_leak_audit_threshold
         still_pii = pii_p >= self._settings.guard_pii_audit_threshold

@@ -44,11 +44,12 @@ def _build_args_model(tool_name: str, input_schema: dict[str, Any]) -> type[Base
 
 
 class DessqMCPClient:
-    """Connects to the standalone FastMCP Postgres server with trace propagation."""
+    """Connects to the standalone FastMCP Postgres server with trace propagation and schema caching."""
 
     def __init__(self, server_url: str, tool_guard: ToolCallGuard) -> None:
         self._server_url = server_url
         self._tool_guard = tool_guard
+        self._cached_tool_specs: list[tuple[str, str, type[BaseModel]]] | None = None
 
     def _trace_headers(self) -> dict[str, str]:
         ctx = get_current_trace()
@@ -66,12 +67,44 @@ class DessqMCPClient:
         )
         return Client(transport)
 
+    async def _discover_tool_specs(self, *, force: bool = False) -> list[tuple[str, str, type[BaseModel]]]:
+        if self._cached_tool_specs is not None and not force:
+            return self._cached_tool_specs
+        try:
+            async with self._make_client() as client:
+                remote_tools = await client.list_tools()
+        except Exception as exc:
+            raise MCPTransportError(
+                error_code="MCP_DISCOVERY_FAILED",
+                message=f"Failed to discover MCP tools from {self._server_url}: {type(exc).__name__}",
+                detail={"reason": str(exc)},
+            ) from exc
+
+        specs: list[tuple[str, str, type[BaseModel]]] = []
+        for tool_def in remote_tools:
+            t_name = tool_def.name
+            t_desc = tool_def.description or f"MCP tool {t_name}"
+            schema = (
+                getattr(tool_def, "input_schema", None)
+                or getattr(tool_def, "inputSchema", None)
+                or {}
+            )
+            specs.append((t_name, t_desc, _build_args_model(t_name, schema)))
+        self._cached_tool_specs = specs
+        return specs
+
+    async def warmup(self) -> list[str]:
+        """Pre-fetch and cache remote MCP tool schemas at startup."""
+        specs = await self._discover_tool_specs(force=True)
+        return [name for name, _, _ in specs]
+
     async def healthcheck(self) -> list[str]:
         """Verify MCP connectivity and return discovered tool names."""
         try:
-            async with self._make_client() as client:
-                tools = await client.list_tools()
-                return [t.name for t in tools]
+            specs = await self._discover_tool_specs(force=True)
+            return [name for name, _, _ in specs]
+        except MCPTransportError:
+            raise
         except Exception as exc:
             raise MCPTransportError(
                 error_code="MCP_CONNECT_FAILED",
@@ -114,23 +147,11 @@ class DessqMCPClient:
                 return joined
 
     async def build_langchain_tools(self, *, user_query: str) -> list[StructuredTool]:
-        """Discover remote MCP tools and wrap each with Drex pre-execution safety checks."""
-        try:
-            async with self._make_client() as client:
-                remote_tools = await client.list_tools()
-        except Exception as exc:
-            raise MCPTransportError(
-                error_code="MCP_DISCOVERY_FAILED",
-                message=f"Failed to discover MCP tools from {self._server_url}: {type(exc).__name__}",
-                detail={"reason": str(exc)},
-            ) from exc
+        """Wrap cached remote MCP tools with pre-execution decision-model safety checks."""
+        specs = await self._discover_tool_specs(force=False)
 
         wrapped: list[StructuredTool] = []
-        for tool_def in remote_tools:
-            t_name = tool_def.name
-            t_desc = tool_def.description or f"MCP tool {t_name}"
-            schema = getattr(tool_def, "inputSchema", None) or {}
-            args_model = _build_args_model(t_name, schema)
+        for t_name, t_desc, args_model in specs:
 
             def _make_coro(bound_name: str):
                 async def _invoke(**kwargs: Any) -> str:

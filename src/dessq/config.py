@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     mcp_server_url: str = "http://localhost:8001/mcp"
 
     # Decision model provider
-    decision_provider: Literal["drex", "gemini", "sarvam_prism"] = "drex"
+    decision_provider: Literal["drex", "gemini", "sarvam_prism"] = "gemini"
     nace_api_key: SecretStr = Field(default=SecretStr(""))
     nace_base_url: str = "https://console.nace.ai"
     drex_model: str = "drex-max-v2.5"
@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     guard_out_of_scope_threshold: float = 0.65
     guard_answerability_threshold: float = 0.45
     guard_complexity_score_threshold: float = 1.5
+    guard_pii_gliner_trigger_threshold: float = 0.25
     guard_pii_audit_threshold: float = 0.60
     guard_leak_audit_threshold: float = 0.60
 
