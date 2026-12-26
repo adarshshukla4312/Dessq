@@ -10,18 +10,37 @@ from typing import Any
 
 import structlog
 
-_SECRET_KEY_TOKENS = (
+_SECRET_KEY_EXACT_OR_SUFFIX = (
     "api_key",
     "apikey",
     "authorization",
+    "auth_token",
+    "access_token",
+    "refresh_token",
+    "id_token",
+    "bearer_token",
     "token",
     "password",
     "passwd",
     "secret",
     "cookie",
     "credential",
+    "credentials",
     "subscription-key",
     "subscription_key",
+)
+
+_SAFE_TOKEN_METRIC_KEYS = frozenset(
+    {
+        "prompt_tokens",
+        "completion_tokens",
+        "input_tokens",
+        "output_tokens",
+        "total_tokens",
+        "cached_tokens",
+        "token_count",
+        "max_tokens",
+    }
 )
 
 _SECRET_VALUE_PREFIXES = (
@@ -32,13 +51,19 @@ _SECRET_VALUE_PREFIXES = (
 )
 
 
+def _is_secret_key(key_lower: str) -> bool:
+    if key_lower in _SAFE_TOKEN_METRIC_KEYS:
+        return False
+    return any(tok in key_lower for tok in _SECRET_KEY_EXACT_OR_SUFFIX)
+
+
 def _scrub_value(value: Any) -> Any:
     """Recursively redact sensitive keys and known credential prefixes."""
     if isinstance(value, dict):
         cleaned: dict[Any, Any] = {}
         for k, v in value.items():
             key_lower = str(k).lower()
-            if any(tok in key_lower for tok in _SECRET_KEY_TOKENS):
+            if _is_secret_key(key_lower):
                 cleaned[k] = "[REDACTED_SECRET]"
             else:
                 cleaned[k] = _scrub_value(v)
