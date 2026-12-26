@@ -8,7 +8,17 @@ from typing import Annotated, Any
 from urllib.parse import urlencode, urlparse
 
 import websockets
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import FileResponse, Response
 
 from dessq.api.schemas import TTSRequest, VoiceTurnResponse

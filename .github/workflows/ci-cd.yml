@@ -146,7 +146,6 @@ jobs:
       - name: Install Python dependencies (frozen lockfile)
         run: uv sync --frozen
       - name: Lint with Ruff
-        continue-on-error: true
         run: uv run ruff check --output-format=github src services tests scripts evals
       - name: Cache ONNX guardrail models
         uses: actions/cache@v4
@@ -326,13 +325,13 @@ jobs:
           echo "TARGET_TAG=$TAG" >> "$GITHUB_ENV"
 
           # Capture previous deployed tag from VM for smoke-test auto-rollback
-          PREV="$(npx -y freestyle@latest vm exec --linux-user root "$FREESTYLE_VM" '--' \
+          PREV="$(npx -y freestyle@latest vm exec "$FREESTYLE_VM" --linux-user root '--' \
             sh -c "awk -F= '/^DEPLOYED_TAG=/{print \$2}' /opt/dessq/.deploy_state 2>/dev/null | tail -n 1 || true" || true)"
           PREV="$(printf '%s' "$PREV" | tr -d '[:space:]')"
           echo "PREV_TAG=$PREV" >> "$GITHUB_ENV"
 
           SCRIPT_B64="$(base64 -w0 scripts/deploy_freestyle.sh)"
-          npx -y freestyle@latest vm exec \
+          npx -y freestyle@latest vm exec "$FREESTYLE_VM" \
             --linux-user root \
             --timeout-ms 420000 \
             --env "GHCR_OWNER=$GHCR_OWNER" \
@@ -341,7 +340,7 @@ jobs:
             --env "SKIP_GIT_SYNC=$SKIP_SYNC" \
             --env "GHCR_USER=$GHCR_USER" \
             --env "GHCR_TOKEN=$GHCR_TOKEN" \
-            "$FREESTYLE_VM" '--' \
+            '--' \
             sh -c "echo '$SCRIPT_B64' | base64 -d | sh"
 
       - name: Run live smoke tests (HTTP, no-cache, Stage-0 guard, WSS)
@@ -363,7 +362,7 @@ jobs:
         run: |
           echo "Smoke tests failed; rolling back to $PREV_TAG"
           SCRIPT_B64="$(base64 -w0 scripts/deploy_freestyle.sh)"
-          npx -y freestyle@latest vm exec \
+          npx -y freestyle@latest vm exec "$FREESTYLE_VM" \
             --linux-user root \
             --timeout-ms 300000 \
             --env "GHCR_OWNER=$GHCR_OWNER" \
@@ -371,7 +370,7 @@ jobs:
             --env "SKIP_GIT_SYNC=true" \
             --env "GHCR_USER=$GHCR_USER" \
             --env "GHCR_TOKEN=$GHCR_TOKEN" \
-            "$FREESTYLE_VM" '--' \
+            '--' \
             sh -c "echo '$SCRIPT_B64' | base64 -d | sh"
           echo "> Rolled back to \`$PREV_TAG\` after smoke tests failed." >> "$GITHUB_STEP_SUMMARY"
           exit 1

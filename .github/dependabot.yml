@@ -20,6 +20,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # fast-gliner==0.4.1 requires huggingface-hub<1.0.0
+      - dependency-name: "huggingface-hub"
+        update-types: ["version-update:semver-major"]
     groups:
       python-deps:
         patterns: ["*"]
